@@ -26,6 +26,22 @@
 
 ---
 
+## Capturas de pantalla
+
+| Panel e Inspector | Doctor de Conexión y Drivers |
+| :---: | :---: |
+| ![Dashboard e Inspector](docs/screenshots/01-dashboard.png) | ![Doctor de Drivers](docs/screenshots/02-driver-doctor.png) |
+
+| Limpiador, Anuncios y Bloatware | Root Temporal (`wacown`) y Desbloqueo (`amonet`) |
+| :---: | :---: |
+| ![Limpiador y Bloatware](docs/screenshots/03-debloater.png) | ![Root y Desbloqueo](docs/screenshots/04-root-unlock.png) |
+
+| Flasheador Guiado (TWRP → LineageOS) | Tienda de Sideload |
+| :---: | :---: |
+| ![Flasheador Guiado](docs/screenshots/05-flasher.png) | ![Tienda de Sideload](docs/screenshots/06-sideload-store.png) |
+
+---
+
 ## Arquitectura
 
 ```mermaid
