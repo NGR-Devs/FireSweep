@@ -12,7 +12,7 @@
 
 ## Características principales
 
-- **Interfaz nativa Windows 11 con Mica/Acrylic y Cursor Spotlight:** Tema oscuro Fluent con bordes de 1px y componentes `SpotlightCard` / `SpotlightButton` acelerados por GPU (`--mouse-x` / `--mouse-y`).
+- **Interfaz nativa Windows 11 con Mica/Acrylic y Cursor Spotlight:** con componentes `SpotlightCard` / `SpotlightButton`.
 - **Gestión automática de `platform-tools`:** Descarga, verifica con SHA-256 y almacena `adb.exe` y `fastboot.exe` (junto con sus DLL) dentro de `%LOCALAPPDATA%\FireSweep\bin`.
 - **Perfiles extensibles en JSON:** Sin modelos ni paquetes hardcodeados en Rust. Soporta sincronización opcional desde GitHub.
 - **Consola en vivo colapsable (Terminal Drawer):** Muestra cada comando `adb` / `fastboot` ejecutado y su salida real, con copia al portapapeles y exportación de reporte de diagnóstico.
