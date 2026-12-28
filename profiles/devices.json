@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-28",
+  "remote_base_url": "https://raw.githubusercontent.com/NGR-Devs/FireSweep/main/profiles",
+  "devices": [
+    {
+      "codename": "raspite",
+      "models": ["KFRAWI", "KFRAPWI"],
+      "name": "Fire HD 8 / HD 8 Plus (12th Gen, 2022/2024)",
+      "generation": "12th Gen",
+      "fire_os": "Fire OS 8",
+      "android_version": "11",
+      "soc": "MediaTek MT8169A",
+      "kernel_series": "5.x / 6.x",
+      "support_tier": "full",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": true,
+        "bootloader_unlock": true,
+        "custom_recovery": true,
+        "custom_rom": true
+      },
+      "exploit_info": {
+        "temp_root_name": "wacown",
+        "temp_root_url": "https://xdaforums.com/t/fire-hd-8-2022-2024-raspite-temporary-root.4699000/",
+        "unlock_name": "amonet-raspite",
+        "unlock_url": "https://xdaforums.com/t/unlock-root-twrp-unbrick-fire-hd-8-2022-2024-raspite.4700000/",
+        "min_battery_percent": 50,
+        "notes": "Soporte completo: root temporal wacown, desbloqueo amonet-raspite, TWRP y flasheo de LineageOS 24.0."
+      },
+      "rom_recommendations": {
+        "primary_rom": "LineageOS 24.0 (raspite)",
+        "recovery_name": "TWRP / LineageOS Recovery (raspite)",
+        "partitions": ["dtbo", "recovery", "vendor_boot"],
+        "requires_gapps_choice": true,
+        "download_hint": "Busca el zip oficial o comunitario lineage-24.0-*-raspite.zip junto con dtbo.img, recovery.img y vendor_boot.img."
+      }
+    },
+    {
+      "codename": "tungsten",
+      "models": ["KFTUWI"],
+      "name": "Fire HD 10 (13th Gen, 2023)",
+      "generation": "13th Gen",
+      "fire_os": "Fire OS 8",
+      "android_version": "11",
+      "soc": "MediaTek MT8186A",
+      "kernel_series": "5.x / 6.x",
+      "support_tier": "partial",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": true,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": "wacown",
+        "temp_root_url": "https://xdaforums.com/",
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte modular para root temporal wacown compatible con kernel 5.x/6.x. Debloat ADB, anuncios, launcher y sideload disponibles."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Aun sin desbloqueo de bootloader publico verificado. Usa Debloat, eliminacion de anuncios y Sideload Store."
+      }
+    },
+    {
+      "codename": "sunstone",
+      "models": ["KFSNWI"],
+      "name": "Fire Max 11 (13th Gen, 2023)",
+      "generation": "13th Gen",
+      "fire_os": "Fire OS 8",
+      "android_version": "11",
+      "soc": "MediaTek MT8188J",
+      "kernel_series": "5.x / 6.x",
+      "support_tier": "partial",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": true,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": "wacown",
+        "temp_root_url": "https://xdaforums.com/",
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte modular para exploits wacown kernel 5.x/6.x. Debloat ADB, bloqueo OTA, launcher y Sideload Store activos."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Verifica los hilos de XDA para Fire Max 11 antes de usar binarios experimentales."
+      }
+    },
+    {
+      "codename": "quartz",
+      "models": ["KFQUWI"],
+      "name": "Fire 7 (12th Gen, 2022)",
+      "generation": "12th Gen",
+      "fire_os": "Fire OS 8",
+      "android_version": "11",
+      "soc": "MediaTek MT8168B",
+      "kernel_series": "5.x / 6.x",
+      "support_tier": "partial",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": true,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": "wacown",
+        "temp_root_url": "https://xdaforums.com/",
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte modular para exploits wacown en kernel 5.x/6.x. Debloat ADB, anuncios, launcher y Sideload Store completos."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Manten bloqueadas las actualizaciones OTA si planeas usar futuros exploits de bootloader."
+      }
+    },
+    {
+      "codename": "karnak",
+      "models": ["KFKAWI"],
+      "name": "Fire HD 8 (8th Gen, 2018)",
+      "generation": "8th Gen",
+      "fire_os": "Fire OS 6 / 7",
+      "android_version": "7.1 / 9",
+      "soc": "MediaTek MT8163B",
+      "kernel_series": "4.x",
+      "support_tier": "basic",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": false,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": null,
+        "temp_root_url": null,
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte universal ADB: debloat, anuncios, bloqueo de OTAs, Sideload Store y Doctor de Drivers."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Dispositivo de generacion anterior. Usa debloat ADB y bloqueo OTA."
+      }
+    },
+    {
+      "codename": "onyx",
+      "models": ["KFONWI"],
+      "name": "Fire HD 8 / HD 8 Plus (10th Gen, 2020)",
+      "generation": "10th Gen",
+      "fire_os": "Fire OS 7",
+      "android_version": "9",
+      "soc": "MediaTek MT8168B",
+      "kernel_series": "4.x",
+      "support_tier": "basic",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": false,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": null,
+        "temp_root_url": null,
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte universal ADB: debloat, anuncios, bloqueo de OTAs, Sideload Store y Doctor de Drivers."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Dispositivo de generacion anterior. Usa debloat ADB y bloqueo OTA."
+      }
+    },
+    {
+      "codename": "maverick",
+      "models": ["KFMAWI"],
+      "name": "Fire HD 10 (9th Gen, 2019)",
+      "generation": "9th Gen",
+      "fire_os": "Fire OS 7",
+      "android_version": "9",
+      "soc": "MediaTek MT8183",
+      "kernel_series": "4.x",
+      "support_tier": "basic",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": false,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": null,
+        "temp_root_url": null,
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte universal ADB: debloat, anuncios, bloqueo de OTAs, Sideload Store y Doctor de Drivers."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Dispositivo de generacion anterior. Usa debloat ADB y bloqueo OTA."
+      }
+    },
+    {
+      "codename": "mustang",
+      "models": ["KFMUWI"],
+      "name": "Fire 7 (9th Gen, 2019)",
+      "generation": "9th Gen",
+      "fire_os": "Fire OS 7",
+      "android_version": "9",
+      "soc": "MediaTek MT8163B",
+      "kernel_series": "4.x",
+      "support_tier": "basic",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": false,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": null,
+        "temp_root_url": null,
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte universal ADB: debloat, anuncios, bloqueo de OTAs, Sideload Store y Doctor de Drivers."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Dispositivo de generacion anterior. Usa debloat ADB y bloqueo OTA."
+      }
+    },
+    {
+      "codename": "trona",
+      "models": ["KFTRWI", "KFTRPWI"],
+      "name": "Fire HD 10 / HD 10 Plus (11th Gen, 2021)",
+      "generation": "11th Gen",
+      "fire_os": "Fire OS 7",
+      "android_version": "9",
+      "soc": "MediaTek MT8183",
+      "kernel_series": "4.x",
+      "support_tier": "basic",
+      "capabilities": {
+        "adb_debloat": true,
+        "ad_removal": true,
+        "launcher_swap": true,
+        "ota_block": true,
+        "sideload_store": true,
+        "driver_doctor": true,
+        "wacown_temp_root": false,
+        "bootloader_unlock": false,
+        "custom_recovery": false,
+        "custom_rom": false
+      },
+      "exploit_info": {
+        "temp_root_name": null,
+        "temp_root_url": null,
+        "unlock_name": null,
+        "unlock_url": null,
+        "min_battery_percent": 50,
+        "notes": "Soporte universal ADB: debloat, anuncios, bloqueo de OTAs, Sideload Store y Doctor de Drivers."
+      },
+      "rom_recommendations": {
+        "primary_rom": null,
+        "recovery_name": null,
+        "partitions": [],
+        "requires_gapps_choice": false,
+        "download_hint": "Dispositivo de generacion anterior. Usa debloat ADB y bloqueo OTA."
+      }
+    }
+  ],
+  "generic_fallback": {
+    "codename": "generic",
+    "models": [],
+    "name": "Android / Fire OS (Modo Generico)",
+    "generation": "Generico",
+    "fire_os": "Desconocido",
+    "android_version": "Auto",
+    "soc": "Auto",
+    "kernel_series": "Auto",
+    "support_tier": "generic",
+    "capabilities": {
+      "adb_debloat": true,
+      "ad_removal": true,
+      "launcher_swap": true,
+      "ota_block": true,
+      "sideload_store": true,
+      "driver_doctor": true,
+      "wacown_temp_root": false,
+      "bootloader_unlock": false,
+      "custom_recovery": false,
+      "custom_rom": false
+    },
+    "exploit_info": {
+      "temp_root_name": null,
+      "temp_root_url": null,
+      "unlock_name": null,
+      "unlock_url": null,
+      "min_battery_percent": 50,
+      "notes": "Dispositivo no listado aun en profiles/devices.json. Diagnostico getprop, debloat ADB, drivers y Sideload Store funcionan automaticamente."
+    },
+    "rom_recommendations": {
+      "primary_rom": null,
+      "recovery_name": null,
+      "partitions": [],
+      "requires_gapps_choice": false,
+      "download_hint": "Puedes anadir este codename editando profiles/devices.json sin recompilar la aplicacion."
+    }
+  }
+}

@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --fs-bg-base: rgba(15, 17, 22, 0.86);
+  --fs-bg-solid: #0f1116;
+  --fs-surface: rgba(24, 27, 34, 0.72);
+  --fs-surface-elevated: rgba(30, 34, 43, 0.82);
+  --fs-border: rgba(255, 255, 255, 0.08);
+  --fs-border-strong: rgba(255, 255, 255, 0.14);
+  --fs-ember: #f97316;
+  --fs-ember-soft: #fb923c;
+  --fs-text: #f4f4f5;
+  --fs-text-muted: #a1a1aa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(circle at 12% 0%, rgba(249, 115, 22, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 100%, rgba(56, 189, 248, 0.05), transparent 45%),
+    var(--fs-bg-base);
+  color: var(--fs-text);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+/* Custom subtle scrollbars matching Windows 11 */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Fluent Reveal / Cursor Spotlight system (GPU-accelerated via CSS custom props) */
+.spotlight-surface {
+  --mouse-x: -999px;
+  --mouse-y: -999px;
+  --spotlight-rgb: 255, 255, 255;
+  --spotlight-fill-alpha: 0.06;
+  --spotlight-border-alpha: 0.42;
+  --spotlight-radius: 360px;
+  position: relative;
+  isolation: isolate;
+  background: var(--fs-surface);
+  border: 1px solid var(--fs-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.spotlight-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    var(--spotlight-radius) circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--spotlight-rgb), var(--spotlight-fill-alpha)),
+    transparent 62%
+  );
+  transition: opacity 200ms ease;
+}
+
+.spotlight-surface::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    calc(var(--spotlight-radius) * 0.72) circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--spotlight-rgb), var(--spotlight-border-alpha)),
+    transparent 62%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 200ms ease;
+}
+
+.spotlight-content {
+  position: relative;
+  z-index: 2;
+}
+
+.spotlight-btn {
+  --mouse-x: -999px;
+  --mouse-y: -999px;
+  --spotlight-rgb: 255, 255, 255;
+  --spotlight-fill-alpha: 0.14;
+  --spotlight-border-alpha: 0.65;
+  --spotlight-radius: 170px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--fs-border);
+  transition: background-color 140ms ease, transform 80ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.spotlight-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.spotlight-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    var(--spotlight-radius) circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--spotlight-rgb), var(--spotlight-fill-alpha)),
+    transparent 65%
+  );
+}
+
+.spotlight-btn::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    calc(var(--spotlight-radius) * 0.78) circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--spotlight-rgb), var(--spotlight-border-alpha)),
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}

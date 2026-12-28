@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-28",
+  "categories": [
+    {
+      "id": "ads",
+      "label_es": "Anuncios y Ofertas",
+      "label_en": "Ads and Special Offers"
+    },
+    {
+      "id": "launcher",
+      "label_es": "Launcher de Amazon",
+      "label_en": "Amazon Launcher"
+    },
+    {
+      "id": "amazon_bloat",
+      "label_es": "Bloatware de Amazon",
+      "label_en": "Amazon Bloatware"
+    },
+    {
+      "id": "ota",
+      "label_es": "Actualizaciones OTA",
+      "label_en": "OTA Updates"
+    },
+    {
+      "id": "telemetry",
+      "label_es": "Telemetria y Registros",
+      "label_en": "Telemetry and Logging"
+    }
+  ],
+  "presets": [
+    {
+      "id": "safe_clean",
+      "label_es": "Limpieza Segura",
+      "label_en": "Safe Cleanup",
+      "description_es": "Deshabilita anuncios, bloatware comercial de bajo riesgo y metricas basicas sin tocar el launcher ni el sistema.",
+      "description_en": "Disables ads, low-risk Amazon apps, and basic metrics without touching launcher or core services.",
+      "packages": [
+        "com.amazon.kindle.kso",
+        "com.amazon.advertisingidsettings",
+        "com.amazon.adep",
+        "com.amazon.windowshop",
+        "com.amazon.avod",
+        "com.amazon.mp3",
+        "com.amazon.goodreads.kindle",
+        "com.amazon.weather",
+        "com.amazon.device.logmanager",
+        "com.amazon.client.metrics"
+      ]
+    },
+    {
+      "id": "ota_and_telemetry",
+      "label_es": "Bloquear OTAs y Telemetria",
+      "label_en": "Block OTAs and Telemetry",
+      "description_es": "Detiene actualizaciones automaticas de Fire OS y envio de registros de diagnostico (puede requerir root temporal en Fire OS 8).",
+      "description_en": "Stops automatic Fire OS updates and telemetry reporting (may require temporary root on Fire OS 8).",
+      "packages": [
+        "com.amazon.device.software.ota",
+        "com.amazon.device.software.ota.override",
+        "com.amazon.settings.systemupdates",
+        "com.amazon.kindle.otter.oobe.forced.ota",
+        "com.amazon.device.logmanager",
+        "com.amazon.client.metrics",
+        "com.amazon.client.metrics.api",
+        "com.amazon.dcp",
+        "com.amazon.tcomm",
+        "com.amazon.precog"
+      ]
+    },
+    {
+      "id": "deamazon_max",
+      "label_es": "Des-Amazonizar Completo",
+      "label_en": "Max De-Amazon",
+      "description_es": "Aplica limpieza amplia de apps Amazon, anuncios, OTAs y telemetria. Excluye Fire Launcher por seguridad.",
+      "description_en": "Applies broad removal of Amazon apps, ads, OTAs, and telemetry. Excludes Fire Launcher for safety.",
+      "packages": [
+        "com.amazon.kindle.kso",
+        "com.amazon.advertisingidsettings",
+        "com.amazon.adep",
+        "com.amazon.dee.app",
+        "com.amazon.avod",
+        "com.amazon.windowshop",
+        "com.amazon.kindle",
+        "com.amazon.tahoe",
+        "com.amazon.mp3",
+        "com.amazon.photos",
+        "com.amazon.venezia",
+        "com.amazon.cloud9",
+        "com.amazon.goodreads.kindle",
+        "com.amazon.zico",
+        "com.amazon.csapp",
+        "com.amazon.ags.app",
+        "com.audible.application.kindle",
+        "com.amazon.weather",
+        "com.amazon.device.software.ota",
+        "com.amazon.device.software.ota.override",
+        "com.amazon.settings.systemupdates",
+        "com.amazon.kindle.otter.oobe.forced.ota",
+        "com.amazon.device.logmanager",
+        "com.amazon.client.metrics",
+        "com.amazon.client.metrics.api",
+        "com.amazon.dcp",
+        "com.amazon.tcomm",
+        "com.amazon.precog"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "id": "com.amazon.kindle.kso",
+      "name": "Lockscreen Special Offers (KSO)",
+      "category": "ads",
+      "risk": "safe",
+      "description_es": "Anuncios y ofertas especiales en la pantalla de bloqueo de Fire OS.",
+      "description_en": "Ads and special offers on the Fire OS lock screen.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.advertisingidsettings",
+      "name": "Amazon Advertising ID",
+      "category": "ads",
+      "risk": "safe",
+      "description_es": "Configuracion de identificador publicitario de Amazon.",
+      "description_en": "Amazon advertising identifier settings service.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.adep",
+      "name": "Amazon Ad Platform",
+      "category": "ads",
+      "risk": "safe",
+      "description_es": "Servicio de entrega de anuncios y promociones en la interfaz.",
+      "description_en": "Background ad and promotion delivery platform.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.firelauncher",
+      "name": "Amazon Fire Launcher",
+      "category": "launcher",
+      "risk": "caution",
+      "description_es": "Pantalla de inicio oficial. Solo deshabilitar cuando exista otro launcher activo (Nova, Lawnchair, Fossify).",
+      "description_en": "Official home screen. Only disable when an alternative launcher is installed and ready.",
+      "requires_alternative_launcher": true
+    },
+    {
+      "id": "com.amazon.dee.app",
+      "name": "Alexa",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Asistente de voz Alexa y procesos asociados.",
+      "description_en": "Alexa voice assistant and background listeners.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.avod",
+      "name": "Prime Video",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Aplicacion oficial de streaming Amazon Prime Video.",
+      "description_en": "Amazon Prime Video streaming application.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.windowshop",
+      "name": "Amazon Shopping",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Tienda de compras de Amazon preinstalada.",
+      "description_en": "Preinstalled Amazon Shopping storefront.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.kindle",
+      "name": "Kindle Reader",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Lector de libros electronicos Kindle.",
+      "description_en": "Kindle e-book reader app.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.tahoe",
+      "name": "Amazon Kids (FreeTime)",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Aplicacion infantil Amazon Kids / FreeTime.",
+      "description_en": "Amazon Kids / FreeTime parental suite.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.mp3",
+      "name": "Amazon Music",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Reproductor y tienda Amazon Music.",
+      "description_en": "Amazon Music player and store.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.photos",
+      "name": "Amazon Photos",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Galeria y respaldo en la nube de Amazon Photos.",
+      "description_en": "Amazon Photos gallery and cloud backup.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.venezia",
+      "name": "Amazon Appstore",
+      "category": "amazon_bloat",
+      "risk": "caution",
+      "description_es": "Tienda oficial de Amazon. Deshabilitala solo si usas F-Droid o Aurora Store.",
+      "description_en": "Official Amazon Appstore. Disable only if using F-Droid or Aurora Store.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.cloud9",
+      "name": "Silk Browser",
+      "category": "amazon_bloat",
+      "risk": "caution",
+      "description_es": "Navegador Silk. Instala Brave u otro navegador antes de deshabilitarlo.",
+      "description_en": "Silk Browser. Install Brave or another browser before disabling.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.goodreads.kindle",
+      "name": "Goodreads",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Integracion de red social Goodreads.",
+      "description_en": "Goodreads social reading integration.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.zico",
+      "name": "Amazon Docs",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Visor de documentos integrado de Amazon.",
+      "description_en": "Built-in Amazon document viewer.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.csapp",
+      "name": "Help & Feedback",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Aplicacion de ayuda y soporte de Amazon.",
+      "description_en": "Amazon Help and customer feedback app.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.ags.app",
+      "name": "GameCircle",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Servicio de juegos GameCircle de Amazon.",
+      "description_en": "Amazon GameCircle gaming service.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.audible.application.kindle",
+      "name": "Audible",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Aplicacion de audiolibros Audible.",
+      "description_en": "Audible audiobook client.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.weather",
+      "name": "Amazon Weather",
+      "category": "amazon_bloat",
+      "risk": "safe",
+      "description_es": "Aplicacion del clima de Amazon.",
+      "description_en": "Preinstalled Amazon Weather app.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.device.software.ota",
+      "name": "Device Software OTA",
+      "category": "ota",
+      "risk": "root_required",
+      "description_es": "Descarga e instalacion automatica de actualizaciones OTA de Fire OS.",
+      "description_en": "Automatic Fire OS OTA update downloader and installer.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.device.software.ota.override",
+      "name": "Device Software OTA Override",
+      "category": "ota",
+      "risk": "root_required",
+      "description_es": "Componente auxiliar de politicas de actualizacion OTA.",
+      "description_en": "Auxiliary OTA update policy override package.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.settings.systemupdates",
+      "name": "System Updates UI",
+      "category": "ota",
+      "risk": "root_required",
+      "description_es": "Pantalla de actualizaciones del sistema en Ajustes.",
+      "description_en": "System Updates settings module.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.kindle.otter.oobe.forced.ota",
+      "name": "Forced OOBE OTA",
+      "category": "ota",
+      "risk": "root_required",
+      "description_es": "Forzado de actualizacion durante configuracion inicial.",
+      "description_en": "Forced OTA updater triggered during initial setup.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.device.logmanager",
+      "name": "Device Log Manager",
+      "category": "telemetry",
+      "risk": "safe",
+      "description_es": "Recopilacion y envio de logs internos a Amazon.",
+      "description_en": "Internal diagnostic log collection and upload.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.client.metrics",
+      "name": "Client Metrics",
+      "category": "telemetry",
+      "risk": "safe",
+      "description_es": "Metricas de uso y telemetria del cliente Amazon.",
+      "description_en": "Amazon usage metrics and telemetry client.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.client.metrics.api",
+      "name": "Client Metrics API",
+      "category": "telemetry",
+      "risk": "caution",
+      "description_es": "API de telemetria compartida por apps Amazon.",
+      "description_en": "Shared telemetry API used by Amazon services.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.dcp",
+      "name": "Device Client Platform (DCP)",
+      "category": "telemetry",
+      "risk": "root_required",
+      "description_es": "Servicio central de gestion y comunicacion de dispositivos Amazon.",
+      "description_en": "Core Amazon device management and reporting service.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.tcomm",
+      "name": "Telemetry Communications",
+      "category": "telemetry",
+      "risk": "caution",
+      "description_es": "Canal de comunicacion de telemetria en segundo plano.",
+      "description_en": "Background telemetry communication daemon.",
+      "requires_alternative_launcher": false
+    },
+    {
+      "id": "com.amazon.precog",
+      "name": "Amazon Precog",
+      "category": "telemetry",
+      "risk": "safe",
+      "description_es": "Servicio predictivo de analisis y comportamiento en segundo plano.",
+      "description_en": "Background behavioral prediction and analytics service.",
+      "requires_alternative_launcher": false
+    }
+  ]
+}
