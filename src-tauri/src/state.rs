@@ -115,7 +115,11 @@ pub struct AppState {
 impl AppState {
     pub fn new(profiles: ProfilesBundle) -> Self {
         let http_client = reqwest::Client::builder()
-            .user_agent("FireSweep/0.1.0 (https://github.com/NGR-Devs/FireSweep)")
+            .user_agent(concat!(
+                "FireSweep/",
+                env!("CARGO_PKG_VERSION"),
+                " (https://github.com/NGR-Devs/FireSweep)"
+            ))
             .timeout(std::time::Duration::from_secs(300))
             .connect_timeout(std::time::Duration::from_secs(20))
             .build()

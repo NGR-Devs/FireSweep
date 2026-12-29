@@ -38,7 +38,9 @@
         "recovery_name": "TWRP / LineageOS Recovery (raspite)",
         "partitions": ["dtbo", "recovery", "vendor_boot"],
         "requires_gapps_choice": true,
-        "download_hint": "Busca el zip oficial o comunitario lineage-24.0-*-raspite.zip junto con dtbo.img, recovery.img y vendor_boot.img."
+        "download_hint": "Busca el zip oficial o comunitario lineage-24.0-*-raspite.zip junto con dtbo.img, recovery.img y vendor_boot.img.",
+        "xda_thread_url": "https://xdaforums.com/t/rom-17-official-lineageos-24-0-for-amazon-fire-hd-8-hd-8-plus-12th-gen-2022-2024-raspite.4809791/",
+        "dolby_addon_note": "Add-on oficial ZIP de Dolby Atmos (instalador y desinstalador) publicado por Rortiz2 en el primer post del hilo de XDA para LineageOS 24.0 (raspite). No requiere root ni borrar datos; desactiva AudioFX al usarlo."
       }
     },
     {

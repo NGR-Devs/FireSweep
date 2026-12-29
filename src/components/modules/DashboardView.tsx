@@ -8,6 +8,7 @@ import {
   Shield,
   Stethoscope,
   Terminal,
+  Volume2,
   Wrench,
   XCircle,
 } from "lucide-react";
@@ -244,6 +245,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <Power className="w-3.5 h-3.5" />
               <span>{t.shutdown}</span>
+            </SpotlightButton>
+          </div>
+          <div className="mt-3 pt-3 border-t border-white/[0.07]">
+            <SpotlightButton
+              size="sm"
+              className="w-full justify-between"
+              onClick={() => onNavigate("audio")}
+            >
+              <span className="flex items-center gap-2">
+                <Volume2 className="w-3.5 h-3.5 text-orange-400" />
+                <span>
+                  {lang === "es"
+                    ? "Dolby Atmos / Guía Volumen Arriba + Encendido"
+                    : "Dolby Atmos / Volume Up + Power guide"}
+                </span>
+              </span>
+              <span className="text-[10px] font-mono text-zinc-400">raspite</span>
             </SpotlightButton>
           </div>
         </SpotlightCard>

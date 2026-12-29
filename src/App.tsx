@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, ArrowUpCircle, CheckCircle2, ExternalLink, Info, RefreshCw, X } from "lucide-react";
 import { SpotlightProvider } from "./components/spotlight/SpotlightProvider";
+import { SpotlightButton } from "./components/spotlight/SpotlightButton";
+import { SpotlightCard } from "./components/spotlight/SpotlightCard";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { TerminalDrawer } from "./components/layout/TerminalDrawer";
@@ -9,16 +11,22 @@ import { DriverDoctorView } from "./components/modules/DriverDoctorView";
 import { DebloaterView } from "./components/modules/DebloaterView";
 import { ExploitsView } from "./components/modules/ExploitsView";
 import { FlasherView } from "./components/modules/FlasherView";
+import { DolbyAtmosView } from "./components/modules/DolbyAtmosView";
 import { SideloadStoreView } from "./components/modules/SideloadStoreView";
+import { CreditsModal } from "./components/modals/CreditsModal";
+import { UI_TEXT } from "./i18n/translations";
 import {
   api,
+  formatBytes,
   isTauriRuntime,
   onDownloadProgress,
   onLogEvent,
   onOperationProgress,
+  openExternalUrl,
   pickSavePath,
 } from "./lib/tauri";
 import type {
+  AppUpdateInfo,
   DeviceStatus,
   DownloadProgress,
   Lang,
@@ -69,6 +77,11 @@ export const App: React.FC = () => {
   const [activeDownload, setActiveDownload] = useState<DownloadProgress | null>(null);
   const [activeOp, setActiveOp] = useState<OperationProgress | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
 
   const showNotice = useCallback((message: string, tone: "info" | "success" | "error" = "info") => {
     setNotice({ message, tone });
@@ -76,9 +89,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 5000);
+    const timer = window.setTimeout(() => setNotice(null), 6500);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  const langRef = React.useRef<Lang>(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -102,6 +120,21 @@ export const App: React.FC = () => {
       } catch (err) {
         showNotice(String(err), "error");
       }
+
+      // Silent check on startup so available updates highlight the "Actualizar" button
+      void api
+        .checkForAppUpdate()
+        .then((info) => {
+          setUpdateInfo(info);
+          if (info.update_available) {
+            const tu = UI_TEXT[langRef.current].updater;
+            showNotice(
+              `${tu.updateFound}: v${info.latest_version} (${tu.currentVersion}: v${info.current_version})`,
+              "info",
+            );
+          }
+        })
+        .catch(() => {});
     };
 
     void init();
@@ -198,6 +231,54 @@ export const App: React.FC = () => {
     }
   }, [showNotice]);
 
+  const handleCheckUpdate = useCallback(async () => {
+    const tu = UI_TEXT[lang].updater;
+    setCheckingUpdate(true);
+    try {
+      const info = await api.checkForAppUpdate();
+      setUpdateInfo(info);
+      if (info.update_available) {
+        showNotice(
+          `${tu.updateFound}: v${info.latest_version} (${tu.currentVersion}: v${info.current_version})`,
+          "info",
+        );
+        setUpdateModalOpen(true);
+      } else {
+        showNotice(`${tu.noUpdates} (v${info.current_version}).`, "success");
+      }
+    } catch (err) {
+      showNotice(String(err), "error");
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [lang, showNotice]);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateInfo || !updateInfo.download_url || !updateInfo.asset_name) {
+      if (updateInfo?.html_url) {
+        await openExternalUrl(updateInfo.html_url);
+      }
+      return;
+    }
+    setInstallingUpdate(true);
+    try {
+      const res = await api.downloadAndInstallAppUpdate(
+        updateInfo.download_url,
+        updateInfo.asset_name,
+        updateInfo.checksums_url,
+        updateInfo.install_kind,
+      );
+      showNotice(res.message, res.ok ? "success" : "error");
+      if (res.will_restart) {
+        setUpdateModalOpen(false);
+      }
+    } catch (err) {
+      showNotice(String(err), "error");
+    } finally {
+      setInstallingUpdate(false);
+    }
+  }, [showNotice, updateInfo]);
+
   const handleClearLogs = useCallback(async () => {
     await api.clearLogs();
     setLogs([]);
@@ -216,6 +297,10 @@ export const App: React.FC = () => {
     }
   }, [showNotice]);
 
+  const updateDownloadProgress =
+    activeDownload && activeDownload.task_id === "app_update" ? activeDownload : null;
+  const tu = UI_TEXT[lang].updater;
+
   return (
     <SpotlightProvider>
       <div className="h-screen w-screen flex overflow-hidden text-zinc-100">
@@ -230,6 +315,7 @@ export const App: React.FC = () => {
           onSyncProfiles={handleSyncProfiles}
           toolsBusy={toolsBusy}
           onEnsureTools={handleEnsureTools}
+          onOpenCredits={() => setCreditsOpen(true)}
         />
 
         <div className="flex-1 min-w-0 flex flex-col h-full">
@@ -239,6 +325,9 @@ export const App: React.FC = () => {
             lang={lang}
             onToggleLang={() => setLang((prev) => (prev === "es" ? "en" : "es"))}
             onRefresh={handleRefresh}
+            onCheckUpdate={handleCheckUpdate}
+            checkingUpdate={checkingUpdate}
+            updateInfo={updateInfo}
             onEnsureTools={() => handleEnsureTools(false)}
             toolsBusy={toolsBusy}
             refreshing={refreshing}
@@ -321,6 +410,16 @@ export const App: React.FC = () => {
                 onNotice={showNotice}
               />
             )}
+            {activeModule === "audio" && (
+              <DolbyAtmosView
+                status={status}
+                profiles={profiles}
+                lang={lang}
+                activeOp={activeOp}
+                onRefreshDevice={handleRefresh}
+                onNotice={showNotice}
+              />
+            )}
             {activeModule === "sideload" && (
               <SideloadStoreView
                 status={status}
@@ -344,6 +443,139 @@ export const App: React.FC = () => {
           />
         </div>
       </div>
+
+      {updateModalOpen && updateInfo && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <SpotlightCard tone="ember" className="w-full max-w-lg bg-zinc-900/95 border-white/15 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <ArrowUpCircle className="w-5 h-5 text-orange-400 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-semibold text-white">{tu.modalTitle}</h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">{updateInfo.release_name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={installingUpdate}
+                onClick={() => setUpdateModalOpen(false)}
+                className="text-zinc-400 hover:text-white cursor-pointer disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs rounded-lg border border-white/[0.08] bg-black/25 p-3">
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">{tu.currentVersion}</span>
+                <span className="font-mono text-zinc-200">v{updateInfo.current_version}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">{tu.newVersion}</span>
+                <span className="font-mono text-emerald-300 font-semibold">
+                  v{updateInfo.latest_version}
+                </span>
+              </div>
+              {updateInfo.asset_name && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400">{tu.packageLabel}</span>
+                  <span className="font-mono text-zinc-300 truncate max-w-[260px]">
+                    {updateInfo.asset_name}
+                  </span>
+                </div>
+              )}
+              {updateInfo.asset_size !== null && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400">{tu.sizeLabel}</span>
+                  <span className="font-mono text-zinc-200">
+                    {formatBytes(updateInfo.asset_size)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">{tu.installModeLabel}</span>
+                <span className="font-mono text-sky-200">
+                  {updateInfo.install_kind === "nsis_installer"
+                    ? tu.modeNsis
+                    : updateInfo.install_kind === "portable_zip"
+                      ? tu.modePortable
+                      : tu.modeManual}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">{tu.releaseNotes}</div>
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-white/[0.08] bg-black/20 p-2.5 text-[11px] text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                {updateInfo.release_notes.trim() || tu.noReleaseNotes}
+              </div>
+              <p className="text-[10px] text-zinc-500">{tu.checksumHint}</p>
+            </div>
+
+            {updateDownloadProgress && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] font-mono text-orange-200">
+                  <span>{tu.downloading}</span>
+                  <span>
+                    {formatBytes(updateDownloadProgress.downloaded_bytes)}
+                    {updateDownloadProgress.percent !== null
+                      ? ` (${Math.round(updateDownloadProgress.percent)}%)`
+                      : ""}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-orange-400 transition-all duration-150"
+                    style={{ width: `${updateDownloadProgress.percent ?? 20}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <SpotlightButton
+                size="sm"
+                variant="neutral"
+                disabled={installingUpdate}
+                onClick={() => openExternalUrl(updateInfo.html_url)}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>{tu.openRelease}</span>
+              </SpotlightButton>
+              <SpotlightButton
+                size="sm"
+                variant="neutral"
+                disabled={installingUpdate}
+                onClick={() => setUpdateModalOpen(false)}
+              >
+                {tu.later}
+              </SpotlightButton>
+              <SpotlightButton
+                size="sm"
+                variant="primary"
+                disabled={installingUpdate}
+                onClick={handleInstallUpdate}
+              >
+                {installingUpdate ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ArrowUpCircle className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {installingUpdate
+                    ? updateDownloadProgress?.status === "completed"
+                      ? tu.applying
+                      : tu.downloading
+                    : updateInfo.download_url
+                      ? tu.downloadInstall
+                      : tu.openRelease}
+                </span>
+              </SpotlightButton>
+            </div>
+          </SpotlightCard>
+        </div>
+      )}
+      {creditsOpen && <CreditsModal lang={lang} onClose={() => setCreditsOpen(false)} />}
     </SpotlightProvider>
   );
 };

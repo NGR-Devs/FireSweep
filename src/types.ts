@@ -12,6 +12,7 @@ export type ModuleId =
   | "debloater"
   | "exploits"
   | "flasher"
+  | "audio"
   | "sideload";
 
 export type Lang = "es" | "en";
@@ -56,6 +57,8 @@ export interface RomRecommendations {
   partitions: string[];
   requires_gapps_choice: boolean;
   download_hint: string;
+  xda_thread_url?: string | null;
+  dolby_addon_note?: string | null;
 }
 
 export interface DeviceProfileEntry {
@@ -327,4 +330,47 @@ export interface InstallResult {
   file_path: string;
   output: string;
   message: string;
+}
+
+export interface AppUpdateInfo {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  release_name: string;
+  release_notes: string;
+  published_at: string | null;
+  html_url: string;
+  asset_name: string | null;
+  asset_size: number | null;
+  download_url: string | null;
+  checksums_url: string | null;
+  install_kind: "nsis_installer" | "portable_zip" | "manual" | string;
+  is_portable: boolean;
+}
+
+export interface ApplyUpdateResult {
+  ok: boolean;
+  mode: string;
+  file_path: string;
+  sha256_verified: boolean;
+  will_restart: boolean;
+  message: string;
+}
+
+export interface AudioFxStatus {
+  package_id: string;
+  installed: boolean;
+  enabled: boolean;
+}
+
+export interface DolbyZipInspection {
+  path: string;
+  file_name: string;
+  size_bytes: number;
+  sha256_prefix: string | null;
+  is_uninstaller: boolean;
+  detected_codename: string | null;
+  matches_device: boolean | null;
+  warning: string | null;
+  ok: boolean;
 }

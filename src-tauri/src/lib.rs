@@ -1,4 +1,5 @@
 mod adb;
+mod audio;
 mod drivers;
 mod exploits;
 mod fastboot;
@@ -7,6 +8,7 @@ mod profiles;
 mod sideload;
 mod state;
 mod tools;
+mod updater;
 
 use tauri::Manager;
 
@@ -42,6 +44,8 @@ pub fn run() {
             tools::ensure_platform_tools,
             profiles::get_profiles,
             profiles::sync_profiles_from_github,
+            updater::check_for_app_update,
+            updater::download_and_install_app_update,
             adb::poll_device_status,
             adb::refresh_device_info,
             adb::reboot_device,
@@ -52,6 +56,12 @@ pub fn run() {
             adb::batch_toggle_packages,
             adb::export_debloat_backup,
             adb::import_debloat_backup,
+            audio::inspect_dolby_zip,
+            audio::scan_downloads_for_dolby_zips,
+            audio::wait_for_recovery_or_sideload,
+            audio::get_audiofx_status,
+            audio::set_audiofx_enabled,
+            audio::open_sound_settings,
             drivers::scan_usb_devices,
             drivers::install_google_usb_driver,
             drivers::open_windows_optional_updates,

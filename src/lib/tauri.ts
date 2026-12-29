@@ -6,9 +6,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AmonetPreflightReport,
   AmonetResult,
+  ApplyUpdateResult,
+  AppUpdateInfo,
+  AudioFxStatus,
   CommandResult,
   DebloatBackup,
   DeviceStatus,
+  DolbyZipInspection,
   DownloadProgress,
   DriverInstallResult,
   FlashResult,
@@ -77,6 +81,31 @@ export const api = {
 
   getProfiles: () => safeInvoke<ProfilesBundle>("get_profiles"),
   syncProfilesFromGithub: () => safeInvoke<ProfilesBundle>("sync_profiles_from_github"),
+
+  checkForAppUpdate: () => safeInvoke<AppUpdateInfo>("check_for_app_update"),
+  downloadAndInstallAppUpdate: (
+    downloadUrl: string,
+    assetName: string,
+    checksumsUrl: string | null,
+    installKind: string,
+  ) =>
+    safeInvoke<ApplyUpdateResult>("download_and_install_app_update", {
+      downloadUrl,
+      assetName,
+      checksumsUrl,
+      installKind,
+    }),
+
+  inspectDolbyZip: (zipPath: string, expectedCodename: string | null) =>
+    safeInvoke<DolbyZipInspection>("inspect_dolby_zip", { zipPath, expectedCodename }),
+  scanDownloadsForDolbyZips: (expectedCodename: string | null) =>
+    safeInvoke<DolbyZipInspection[]>("scan_downloads_for_dolby_zips", { expectedCodename }),
+  waitForRecoveryOrSideload: (targetMode: "any" | "recovery" | "sideload" = "any", timeoutSecs = 90) =>
+    safeInvoke<string | null>("wait_for_recovery_or_sideload", { targetMode, timeoutSecs }),
+  getAudioFxStatus: () => safeInvoke<AudioFxStatus>("get_audiofx_status"),
+  setAudioFxEnabled: (enable: boolean) =>
+    safeInvoke<CommandResult>("set_audiofx_enabled", { enable }),
+  openSoundSettings: () => safeInvoke<CommandResult>("open_sound_settings"),
 
   pollDeviceStatus: () => safeInvoke<DeviceStatus>("poll_device_status"),
   refreshDeviceInfo: () => safeInvoke<DeviceStatus>("refresh_device_info"),

@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  ArrowUpCircle,
   Battery,
   Download,
   RefreshCw,
@@ -10,7 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { DEVICE_STATE_LABELS, UI_TEXT } from "../../i18n/translations";
-import type { DeviceState, DeviceStatus, Lang, ToolsStatus } from "../../types";
+import type { AppUpdateInfo, DeviceState, DeviceStatus, Lang, ToolsStatus } from "../../types";
 import { SpotlightButton } from "../spotlight/SpotlightButton";
 
 interface TopStatusBarProps {
@@ -19,6 +20,9 @@ interface TopStatusBarProps {
   lang: Lang;
   onToggleLang: () => void;
   onRefresh: () => void;
+  onCheckUpdate: () => void;
+  checkingUpdate: boolean;
+  updateInfo: AppUpdateInfo | null;
   onEnsureTools: () => void;
   toolsBusy: boolean;
   refreshing: boolean;
@@ -48,6 +52,9 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   lang,
   onToggleLang,
   onRefresh,
+  onCheckUpdate,
+  checkingUpdate,
+  updateInfo,
   onEnsureTools,
   toolsBusy,
   refreshing,
@@ -160,9 +167,30 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
           onClick={onRefresh}
           disabled={refreshing || status.usb_busy}
           title={t.refresh}
+          aria-label={t.refresh}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          <span className="hidden lg:inline">{t.refresh}</span>
+        </SpotlightButton>
+
+        <SpotlightButton
+          variant={updateInfo?.update_available ? "primary" : "neutral"}
+          size="sm"
+          onClick={onCheckUpdate}
+          disabled={checkingUpdate}
+          title={t.update}
+        >
+          {checkingUpdate ? (
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <ArrowUpCircle className="w-3.5 h-3.5" />
+          )}
+          <span className="hidden lg:inline">
+            {checkingUpdate
+              ? t.checkingUpdate
+              : updateInfo?.update_available
+                ? `${t.updateAvailableBtn} v${updateInfo.latest_version}`
+                : t.update}
+          </span>
         </SpotlightButton>
       </div>
     </header>

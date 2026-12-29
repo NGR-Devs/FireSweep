@@ -41,6 +41,10 @@ pub struct RomRecommendations {
     pub partitions: Vec<String>,
     pub requires_gapps_choice: bool,
     pub download_hint: String,
+    #[serde(default)]
+    pub xda_thread_url: Option<String>,
+    #[serde(default)]
+    pub dolby_addon_note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

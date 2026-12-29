@@ -3,14 +3,17 @@ import {
   DownloadCloud,
   Flame,
   HardDriveDownload,
+  Info,
   LayoutDashboard,
   RefreshCw,
   Shield,
   Sparkles,
   Stethoscope,
   Terminal,
+  Volume2,
   Wrench,
 } from "lucide-react";
+import packageJson from "../../../package.json";
 import { UI_TEXT } from "../../i18n/translations";
 import type { DeviceStatus, Lang, ModuleId, ProfilesBundle, ToolsStatus } from "../../types";
 import { SpotlightButton } from "../spotlight/SpotlightButton";
@@ -26,6 +29,7 @@ interface SidebarProps {
   onSyncProfiles: () => void;
   toolsBusy: boolean;
   onEnsureTools: (force?: boolean) => void;
+  onOpenCredits: () => void;
 }
 
 const NAV_ITEMS: { id: ModuleId; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -34,6 +38,7 @@ const NAV_ITEMS: { id: ModuleId; icon: React.ComponentType<{ className?: string 
   { id: "debloater", icon: Sparkles },
   { id: "exploits", icon: Shield },
   { id: "flasher", icon: HardDriveDownload },
+  { id: "audio", icon: Volume2 },
   { id: "sideload", icon: DownloadCloud },
 ];
 
@@ -48,6 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSyncProfiles,
   toolsBusy,
   onEnsureTools,
+  onOpenCredits,
 }) => {
   const t = UI_TEXT[lang];
 
@@ -153,8 +159,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span>{syncingProfiles ? t.sidebar.syncing : t.sidebar.syncProfiles}</span>
         </SpotlightButton>
 
-        <div className="pt-1 text-center text-[10px] text-zinc-500 font-mono">
-          {t.sidebar.licenseBadge} · v0.1.0
+        <button
+          type="button"
+          onClick={onOpenCredits}
+          className="w-full pt-1.5 flex items-center justify-center gap-1.5 text-[10px] text-zinc-400 hover:text-orange-300 transition-colors font-mono cursor-pointer"
+        >
+          <Info className="w-3 h-3 shrink-0" />
+          <span>{t.sidebar.creditsBtn} · v{packageJson.version}</span>
+        </button>
+        <div className="text-center text-[9px] text-zinc-500 font-mono">
+          {t.sidebar.licenseBadge} · NGR-Devs
         </div>
       </div>
     </aside>

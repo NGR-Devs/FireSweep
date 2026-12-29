@@ -66,6 +66,10 @@ pub fn apks_cache_dir() -> PathBuf {
     cache_dir().join("apks")
 }
 
+pub fn updates_cache_dir() -> PathBuf {
+    cache_dir().join("updates")
+}
+
 pub fn drivers_dir() -> PathBuf {
     app_data_root().join("drivers")
 }
