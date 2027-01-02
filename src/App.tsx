@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpCircle, CheckCircle2, ExternalLink, Info, RefreshCw, X } from "lucide-react";
 import { SpotlightProvider } from "./components/spotlight/SpotlightProvider";
 import { SpotlightButton } from "./components/spotlight/SpotlightButton";
@@ -6,6 +6,7 @@ import { SpotlightCard } from "./components/spotlight/SpotlightCard";
 import { TopStatusBar } from "./components/layout/TopStatusBar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { TerminalDrawer } from "./components/layout/TerminalDrawer";
+import { ToolsSettingsModal } from "./components/layout/ToolsSettingsModal";
 import { DashboardView } from "./components/modules/DashboardView";
 import { DriverDoctorView } from "./components/modules/DriverDoctorView";
 import { DebloaterView } from "./components/modules/DebloaterView";
@@ -48,9 +49,12 @@ const INITIAL_STATUS: DeviceStatus = {
     display_id: null,
     android_version: null,
     incremental: null,
+    lineage_version: null,
   },
   battery_level: null,
   temp_root_active: false,
+  root_method: "none",
+  magisk_version: null,
   matched_profile: null,
   platform_tools_ready: false,
   usb_busy: false,
@@ -71,6 +75,7 @@ export const App: React.FC = () => {
   const [profiles, setProfiles] = useState<ProfilesBundle | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [toolsModalOpen, setToolsModalOpen] = useState(false);
   const [toolsBusy, setToolsBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [syncingProfiles, setSyncingProfiles] = useState(false);
@@ -82,6 +87,9 @@ export const App: React.FC = () => {
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+
+  const usbBusyRef = useRef(false);
+  usbBusyRef.current = status.usb_busy;
 
   const showNotice = useCallback((message: string, tone: "info" | "success" | "error" = "info") => {
     setNotice({ message, tone });
@@ -177,23 +185,47 @@ export const App: React.FC = () => {
     };
   }, [showNotice]);
 
+  // Serialized async polling loop so slow ADB calls never stack overlapping requests
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    const interval = window.setInterval(() => {
-      if (status.usb_busy) return;
-      void api
-        .pollDeviceStatus()
-        .then((next) => setStatus(next))
-        .catch(() => {});
-    }, 2500);
-    return () => window.clearInterval(interval);
-  }, [status.usb_busy]);
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const loop = async () => {
+      if (cancelled) return;
+      if (!usbBusyRef.current) {
+        try {
+          const next = await api.pollDeviceStatus();
+          if (!cancelled) {
+            setStatus(next);
+          }
+        } catch (err) {
+          if (!cancelled) {
+            setStatus((prev) => ({ ...prev, error: String(err) }));
+          }
+        }
+      }
+      if (!cancelled) {
+        timer = window.setTimeout(loop, 3000);
+      }
+    };
+
+    timer = window.setTimeout(loop, 3000);
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, []);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const next = await api.refreshDeviceInfo();
-      setStatus(next);
+      const [nextStatus, nextTools] = await Promise.all([
+        api.refreshDeviceInfo(),
+        api.getToolsStatus(),
+      ]);
+      setStatus(nextStatus);
+      setTools(nextTools);
     } catch (err) {
       showNotice(String(err), "error");
     } finally {
@@ -216,6 +248,14 @@ export const App: React.FC = () => {
       }
     },
     [handleRefresh, showNotice],
+  );
+
+  const handleToolsChanged = useCallback(
+    (next: ToolsStatus) => {
+      setTools(next);
+      void handleRefresh();
+    },
+    [handleRefresh],
   );
 
   const handleSyncProfiles = useCallback(async () => {
@@ -313,8 +353,7 @@ export const App: React.FC = () => {
           profiles={profiles}
           syncingProfiles={syncingProfiles}
           onSyncProfiles={handleSyncProfiles}
-          toolsBusy={toolsBusy}
-          onEnsureTools={handleEnsureTools}
+          onOpenToolsModal={() => setToolsModalOpen(true)}
           onOpenCredits={() => setCreditsOpen(true)}
         />
 
@@ -328,15 +367,15 @@ export const App: React.FC = () => {
             onCheckUpdate={handleCheckUpdate}
             checkingUpdate={checkingUpdate}
             updateInfo={updateInfo}
-            onEnsureTools={() => handleEnsureTools(false)}
-            toolsBusy={toolsBusy}
+            onOpenToolsModal={() => setToolsModalOpen(true)}
+            onNavigate={setActiveModule}
             refreshing={refreshing}
           />
 
-          <main className="flex-1 overflow-y-auto px-5 py-4 relative">
+          <main className="flex-1 overflow-y-auto px-6 py-5 relative">
             {notice && (
               <div
-                className={`mb-4 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${
+                className={`mb-5 flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
                   notice.tone === "success"
                     ? "border-emerald-400/30 bg-emerald-500/12 text-emerald-100"
                     : notice.tone === "error"
@@ -367,11 +406,9 @@ export const App: React.FC = () => {
             {activeModule === "dashboard" && (
               <DashboardView
                 status={status}
-                tools={tools}
                 lang={lang}
                 onNavigate={setActiveModule}
-                onEnsureTools={handleEnsureTools}
-                toolsBusy={toolsBusy}
+                onOpenToolsModal={() => setToolsModalOpen(true)}
                 onNotice={showNotice}
               />
             )}
@@ -442,6 +479,17 @@ export const App: React.FC = () => {
             activeOp={activeOp}
           />
         </div>
+
+        <ToolsSettingsModal
+          open={toolsModalOpen}
+          onClose={() => setToolsModalOpen(false)}
+          tools={tools}
+          lang={lang}
+          toolsBusy={toolsBusy}
+          onToolsChanged={handleToolsChanged}
+          onEnsureTools={handleEnsureTools}
+          onNotice={showNotice}
+        />
       </div>
 
       {updateModalOpen && updateInfo && (

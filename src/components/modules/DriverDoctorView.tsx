@@ -97,13 +97,13 @@ export const DriverDoctorView: React.FC<DriverDoctorViewProps> = ({
   const verdict = report?.verdict ?? (status.state === "adb" || status.state === "fastboot" ? "ready" : "no_usb_detected");
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-white">{t.title}</h2>
-          <p className="text-xs text-zinc-400 mt-0.5">{t.subtitle}</p>
+          <p className="text-xs text-zinc-400 mt-1">{t.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <SpotlightButton variant="neutral" size="sm" onClick={runScan} disabled={scanning}>
             <RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} />
             <span>{scanning ? t.scanning : t.scanNow}</span>
@@ -166,9 +166,9 @@ export const DriverDoctorView: React.FC<DriverDoctorViewProps> = ({
         </SpotlightCard>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <SpotlightCard className="lg:col-span-7">
-          <div className="flex items-center gap-2 mb-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <SpotlightCard className="lg:col-span-7 space-y-3">
+          <div className="flex items-center gap-2">
             <Usb className="w-4 h-4 text-orange-400" />
             <h3 className="text-sm font-medium text-white">{t.mtpTitle}</h3>
           </div>
@@ -180,14 +180,14 @@ export const DriverDoctorView: React.FC<DriverDoctorViewProps> = ({
           </ol>
         </SpotlightCard>
 
-        <SpotlightCard tone="sky" className="lg:col-span-5 flex flex-col justify-between gap-3">
+        <SpotlightCard tone="sky" className="lg:col-span-5 flex flex-col justify-between gap-4">
           <div>
             <h3 className="text-sm font-medium text-white">Google USB Driver & Windows 11</h3>
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="text-xs text-zinc-400 mt-1.5">
               {report?.summary ?? t.driverErrorDesc}
             </p>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <SpotlightButton
               variant="primary"
               className="w-full justify-center"
@@ -197,7 +197,7 @@ export const DriverDoctorView: React.FC<DriverDoctorViewProps> = ({
               <Wrench className="w-3.5 h-3.5" />
               <span>{installing ? t.installingDriver : t.installDriver}</span>
             </SpotlightButton>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <SpotlightButton size="sm" onClick={handleOpenUpdates}>
                 <ExternalLink className="w-3 h-3" />
                 <span className="truncate">{t.openUpdates}</span>

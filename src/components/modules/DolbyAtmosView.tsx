@@ -240,8 +240,8 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
     activeOp && activeOp.operation === "sideload" ? (activeOp.percent ?? 0) : null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-white flex items-center gap-2">
             <Volume2 className="w-5 h-5 text-orange-400" />
@@ -285,7 +285,7 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
         </p>
       </SpotlightCard>
 
-      <SpotlightCard tone="ember" className="space-y-3">
+      <SpotlightCard tone="ember" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-white">{t.step1Title}</h3>
           <div className="flex items-center gap-1.5 text-xs">
@@ -316,7 +316,7 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
 
         <p className="text-xs text-zinc-400">{t.step1Desc}</p>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <SpotlightButton size="sm" variant="primary" onClick={() => openExternalUrl(xdaUrl)}>
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{t.openXda}</span>
@@ -404,7 +404,7 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
         )}
       </SpotlightCard>
 
-      <SpotlightCard className="space-y-3">
+      <SpotlightCard className="space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-white">{t.step2Title}</h3>
           <p className="text-xs text-zinc-400 mt-0.5">{t.step2Desc}</p>
@@ -486,7 +486,7 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
           <span>{t.step3SigWarning}</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <SpotlightButton
             size="sm"
             disabled={waitingSideload || isSideload}
@@ -569,7 +569,7 @@ export const DolbyAtmosView: React.FC<DolbyAtmosViewProps> = ({
                     : t.audioFxDisabled}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <SpotlightButton
               size="sm"
               disabled={status.state !== "adb" || audioFxBusy}

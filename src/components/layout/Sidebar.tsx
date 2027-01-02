@@ -6,10 +6,10 @@ import {
   Info,
   LayoutDashboard,
   RefreshCw,
+  Settings2,
   Shield,
   Sparkles,
   Stethoscope,
-  Terminal,
   Volume2,
   Wrench,
 } from "lucide-react";
@@ -27,8 +27,7 @@ interface SidebarProps {
   profiles: ProfilesBundle | null;
   syncingProfiles: boolean;
   onSyncProfiles: () => void;
-  toolsBusy: boolean;
-  onEnsureTools: (force?: boolean) => void;
+  onOpenToolsModal: () => void;
   onOpenCredits: () => void;
 }
 
@@ -51,16 +50,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
   profiles,
   syncingProfiles,
   onSyncProfiles,
-  toolsBusy,
-  onEnsureTools,
+  onOpenToolsModal,
   onOpenCredits,
 }) => {
   const t = UI_TEXT[lang];
+  const isEs = lang === "es";
+
+  const toolsSourceLabel =
+    tools?.source === "managed"
+      ? "FireSweep"
+      : tools?.source === "custom"
+        ? "Custom"
+        : tools?.source === "detected"
+          ? isEs
+            ? "Sistema / C:\\adb"
+            : "System"
+          : isEs
+            ? "Pendiente"
+            : "Missing";
 
   return (
     <aside className="w-62 shrink-0 h-full border-r border-white/[0.08] bg-zinc-950/55 backdrop-blur-xl flex flex-col">
       <div className="px-4 py-4 border-b border-white/[0.07] flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
           <Flame className="w-5 h-5 text-zinc-950 stroke-[2.2]" />
         </div>
         <div className="min-w-0">
@@ -71,17 +83,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
+      <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-1.5">
         {NAV_ITEMS.map(({ id, icon: Icon }) => {
           const active = activeModule === id;
           let badge: string | null = null;
           let badgeTone = "bg-white/10 text-zinc-300";
 
           if (id === "exploits" && status.temp_root_active) {
-            badge = "ROOT";
+            badge = status.root_method === "magisk" ? "MAGISK" : "ROOT";
             badgeTone = "bg-emerald-500/20 text-emerald-300 border border-emerald-400/25";
-          } else if (id === "drivers" && status.state === "unauthorized") {
-            badge = "RSA";
+          } else if (id === "drivers" && (status.state === "unauthorized" || status.state === "offline")) {
+            badge = status.state === "offline" ? "OFF" : "RSA";
             badgeTone = "bg-amber-500/20 text-amber-200 border border-amber-400/25";
           } else if (id === "flasher" && (status.state === "fastboot" || status.state === "sideload")) {
             badge = status.state === "fastboot" ? "FB" : "SL";
@@ -111,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="truncate">{t.nav[id]}</span>
               </span>
               {badge && (
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${badgeTone}`}>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${badgeTone}`}>
                   {badge}
                 </span>
               )}
@@ -120,26 +132,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      <div className="p-3 border-t border-white/[0.07] space-y-2.5">
-        <div className="rounded-lg border border-white/[0.07] bg-white/[0.025] p-2.5 space-y-2">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="flex items-center gap-1.5 text-zinc-300">
+      <div className="p-3.5 border-t border-white/[0.07] space-y-3">
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="flex items-center gap-1.5 text-zinc-200 font-medium">
               <Wrench className="w-3.5 h-3.5 text-orange-400" />
-              {t.sidebar.toolsCache}
+              ADB / Fastboot
             </span>
-            <span
-              className={`w-2 h-2 rounded-full ${tools?.ready ? "bg-emerald-400" : "bg-amber-400"}`}
-            />
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-zinc-300">
+              <span
+                className={`w-2 h-2 rounded-full ${tools?.ready ? "bg-emerald-400" : "bg-amber-400"}`}
+              />
+              {toolsSourceLabel}
+            </span>
           </div>
           <SpotlightButton
             size="sm"
             variant={tools?.ready ? "neutral" : "primary"}
             className="w-full"
-            disabled={toolsBusy}
-            onClick={() => onEnsureTools(Boolean(tools?.ready))}
+            onClick={onOpenToolsModal}
           >
-            <Terminal className="w-3 h-3" />
-            <span>{tools?.ready ? t.sidebar.reinstallTools : t.sidebar.downloadTools}</span>
+            <Settings2 className="w-3.5 h-3.5" />
+            <span>{isEs ? "Configurar ADB" : "Configure ADB"}</span>
           </SpotlightButton>
         </div>
 

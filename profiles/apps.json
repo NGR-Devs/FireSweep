@@ -163,6 +163,24 @@
       "official_url": "https://www.fossify.org/",
       "guide_es": null,
       "guide_en": null
+    },
+    {
+      "id": "magisk",
+      "name": "Magisk",
+      "package_id": "com.topjohnwu.magisk",
+      "category": "utilities",
+      "source_type": "github_release",
+      "direct_url": null,
+      "repo": "topjohnwu/Magisk",
+      "fdroid_package": null,
+      "asset_include": ["Magisk-v"],
+      "asset_exclude": ["debug"],
+      "is_launcher": false,
+      "description_es": "Solucion oficial de root permanente y soporte de modulos ZIP (Dolby Atmos, Viper, LSPosed).",
+      "description_en": "Official permanent root solution with ZIP module support (Dolby Atmos, Viper, LSPosed).",
+      "official_url": "https://github.com/topjohnwu/Magisk",
+      "guide_es": "Instala el APK para parchear boot.img o gestiona modulos desde el modulo Root y Desbloqueo. Tambien puedes flashear el APK renombrado a .zip desde Recovery Sideload.",
+      "guide_en": "Install the APK to patch boot.img or manage modules inside the Root and Unlock tab. You can also sideload the APK renamed to .zip in Recovery."
     }
   ]
 }

@@ -40,10 +40,10 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
     <div
       ref={ref}
       style={cssVars}
-      className={`spotlight-surface rounded-xl ${padded ? "p-4" : ""} ${className}`}
+      className={`spotlight-surface rounded-xl ${padded ? "p-5" : ""} ${className}`}
       {...rest}
     >
-      <div className="spotlight-content">{children}</div>
+      {children}
     </div>
   );
 };

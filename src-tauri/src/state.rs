@@ -13,6 +13,7 @@ pub const MAX_LOG_ENTRIES: usize = 1000;
 #[serde(rename_all = "snake_case")]
 pub enum DeviceState {
     Disconnected,
+    Offline,
     Unauthorized,
     Adb,
     Recovery,
@@ -29,6 +30,7 @@ pub struct DeviceProps {
     pub display_id: Option<String>,
     pub android_version: Option<String>,
     pub incremental: Option<String>,
+    pub lineage_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,6 +40,8 @@ pub struct DeviceStatus {
     pub props: DeviceProps,
     pub battery_level: Option<u8>,
     pub temp_root_active: bool,
+    pub root_method: String,
+    pub magisk_version: Option<String>,
     pub matched_profile: Option<crate::profiles::DeviceProfileEntry>,
     pub platform_tools_ready: bool,
     pub usb_busy: bool,
@@ -53,6 +57,8 @@ impl Default for DeviceStatus {
             props: DeviceProps::default(),
             battery_level: None,
             temp_root_active: false,
+            root_method: "none".to_string(),
+            magisk_version: None,
             matched_profile: None,
             platform_tools_ready: false,
             usb_busy: false,

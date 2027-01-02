@@ -1,10 +1,12 @@
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 use tauri::{AppHandle, State};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpStream;
 
 use crate::logger::{emit_log, emit_operation_progress};
 use crate::profiles::match_device_profile;
@@ -12,6 +14,8 @@ use crate::state::{
     AppState, CommandResult, DeviceProps, DeviceState, DeviceStatus, OperationProgress,
 };
 use crate::tools::{create_hidden_path_command, resolve_adb_path, resolve_fastboot_path};
+
+const ADB_SERVER_ADDR: &str = "127.0.0.1:5037";
 
 const KNOWN_LAUNCHER_PACKAGES: &[&str] = &[
     "app.lawnchair",
@@ -49,24 +53,69 @@ pub struct DebloatBackup {
     pub disabled_packages: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdbDiagnosticResult {
+    pub adb_path: Option<String>,
+    pub fastboot_path: Option<String>,
+    pub server_listening: bool,
+    pub adb_version: Option<String>,
+    pub raw_adb_devices: String,
+    pub raw_fastboot_devices: String,
+    pub detected_count: usize,
+    pub error: Option<String>,
+}
+
 pub fn parse_adb_devices_output(output: &str) -> Vec<(String, String)> {
     let mut results = Vec::new();
     for line in output.lines() {
         let trimmed = line.trim();
+        let lower = trimmed.to_ascii_lowercase();
         if trimmed.is_empty()
-            || trimmed.starts_with("List of devices")
+            || lower.starts_with("list of devices")
             || trimmed.starts_with('*')
+            || lower.starts_with("adb server")
+            || lower.starts_with("daemon ")
+            || lower.starts_with("killing...")
+            || lower.contains("doesn't match this client")
         {
             continue;
         }
         let mut parts = trimmed.split_whitespace();
         if let (Some(serial), Some(state)) = (parts.next(), parts.next()) {
-            if !serial.is_empty() && !state.is_empty() {
-                results.push((serial.to_string(), state.to_string()));
+            let state_lower = state.to_ascii_lowercase();
+            let valid_state = matches!(
+                state_lower.as_str(),
+                "device" | "recovery" | "sideload" | "unauthorized" | "offline" | "bootloader"
+            );
+            if !serial.is_empty() && valid_state {
+                results.push((serial.to_string(), state_lower));
             }
         }
     }
     results
+}
+
+pub fn select_best_adb_device(devices: &[(String, String)]) -> Option<(String, DeviceState)> {
+    let rank = |mode: &str| -> (u8, DeviceState) {
+        match mode {
+            "device" => (5, DeviceState::Adb),
+            "sideload" => (4, DeviceState::Sideload),
+            "recovery" => (3, DeviceState::Recovery),
+            "unauthorized" => (2, DeviceState::Unauthorized),
+            "offline" => (1, DeviceState::Offline),
+            _ => (0, DeviceState::Disconnected),
+        }
+    };
+
+    devices
+        .iter()
+        .map(|(serial, mode)| {
+            let (score, state) = rank(mode.as_str());
+            (score, serial, state)
+        })
+        .filter(|(score, _, _)| *score > 0)
+        .max_by_key(|(score, _, _)| *score)
+        .map(|(_, serial, state)| (serial.clone(), state))
 }
 
 pub fn parse_fastboot_devices_output(output: &str) -> Vec<String> {
@@ -86,13 +135,150 @@ pub fn parse_fastboot_devices_output(output: &str) -> Vec<String> {
     results
 }
 
-pub async fn run_adb_raw(
+pub fn parse_getprop_dump(output: &str) -> DeviceProps {
+    let mut props = DeviceProps::default();
+    let mut fallback_lineage: Option<String> = None;
+    let mut modversion: Option<String> = None;
+
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with('[') {
+            continue;
+        }
+        if let Some((raw_key, raw_rest)) = trimmed[1..].split_once("]: [") {
+            let key = raw_key.trim();
+            let val = raw_rest.trim_end_matches(']').trim();
+            if val.is_empty() {
+                continue;
+            }
+            match key {
+                "ro.product.device" => props.device = Some(val.to_string()),
+                "ro.product.model" => props.model = Some(val.to_string()),
+                "ro.product.name" => props.name = Some(val.to_string()),
+                "ro.build.version.name" => props.fire_os_version = Some(val.to_string()),
+                "ro.build.display.id" => props.display_id = Some(val.to_string()),
+                "ro.build.version.release" => props.android_version = Some(val.to_string()),
+                "ro.build.version.incremental" => props.incremental = Some(val.to_string()),
+                "ro.lineage.display.version" => props.lineage_version = Some(val.to_string()),
+                "ro.lineage.version" => fallback_lineage = Some(val.to_string()),
+                "ro.modversion" => modversion = Some(val.to_string()),
+                _ => {}
+            }
+        }
+    }
+
+    if props.lineage_version.is_none() {
+        props.lineage_version = fallback_lineage.or(modversion);
+    }
+
+    props
+}
+
+pub async fn is_adb_server_listening() -> bool {
+    matches!(
+        tokio::time::timeout(
+            Duration::from_millis(250),
+            TcpStream::connect(ADB_SERVER_ADDR)
+        )
+        .await,
+        Ok(Ok(_))
+    )
+}
+
+pub async fn kill_adb_server_detached(adb: &Path) {
+    let mut cmd = create_hidden_path_command(adb);
+    cmd.arg("kill-server")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Ok(mut child) = cmd.spawn() {
+        let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+    }
+    tokio::time::sleep(Duration::from_millis(400)).await;
+}
+
+pub async fn start_adb_server_detached(adb: &Path) -> Result<(), String> {
+    // Use Stdio::null on all streams so the forked ADB daemon on Windows never
+    // inherits open pipe handles that would deadlock cmd.output().
+    let mut cmd = create_hidden_path_command(adb);
+    cmd.arg("start-server")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed spawning adb start-server: {}", e))?;
+
+    let _ = tokio::time::timeout(Duration::from_secs(12), child.wait()).await;
+
+    for _ in 0..10 {
+        if is_adb_server_listening().await {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+
+    Err("ADB server did not start listening on 127.0.0.1:5037.".to_string())
+}
+
+pub async fn query_adb_devices_tcp() -> Result<String, String> {
+    let mut stream = tokio::time::timeout(
+        Duration::from_secs(2),
+        TcpStream::connect(ADB_SERVER_ADDR),
+    )
+    .await
+    .map_err(|_| "Timed out connecting to ADB daemon on 127.0.0.1:5037.".to_string())?
+    .map_err(|e| format!("Could not connect to ADB daemon: {}", e))?;
+
+    tokio::time::timeout(Duration::from_secs(2), stream.write_all(b"000ehost:devices-l"))
+        .await
+        .map_err(|_| "Timed out sending host:devices-l to ADB daemon.".to_string())?
+        .map_err(|e| format!("Failed writing to ADB daemon: {}", e))?;
+
+    let mut status = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(2), stream.read_exact(&mut status))
+        .await
+        .map_err(|_| "Timed out reading ADB daemon status.".to_string())?
+        .map_err(|e| format!("Failed reading ADB daemon status: {}", e))?;
+
+    let mut len_buf = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(2), stream.read_exact(&mut len_buf))
+        .await
+        .map_err(|_| "Timed out reading ADB payload length.".to_string())?
+        .map_err(|e| format!("Failed reading ADB payload length: {}", e))?;
+
+    let len_str = std::str::from_utf8(&len_buf)
+        .map_err(|_| "Invalid UTF-8 length prefix from ADB daemon.".to_string())?;
+    let payload_len = usize::from_str_radix(len_str, 16)
+        .map_err(|_| format!("Invalid hex payload length from ADB daemon: {}", len_str))?;
+
+    if payload_len > 256 * 1024 {
+        return Err("ADB daemon returned unexpectedly large device list.".to_string());
+    }
+
+    let mut payload = vec![0u8; payload_len];
+    if payload_len > 0 {
+        tokio::time::timeout(Duration::from_secs(2), stream.read_exact(&mut payload))
+            .await
+            .map_err(|_| "Timed out reading ADB device list payload.".to_string())?
+            .map_err(|e| format!("Failed reading ADB device list payload: {}", e))?;
+    }
+
+    let text = String::from_utf8_lossy(&payload).to_string();
+    if &status == b"OKAY" {
+        Ok(text)
+    } else {
+        Err(format!("ADB daemon returned error: {}", text))
+    }
+}
+
+async fn run_adb_raw_once(
+    adb: &Path,
     args: &[&str],
     timeout_secs: u64,
 ) -> Result<(Option<i32>, String, String), String> {
-    let adb = resolve_adb_path()
-        .ok_or_else(|| "Google platform-tools (adb) not installed yet.".to_string())?;
-    let mut cmd = create_hidden_path_command(&adb);
+    let mut cmd = create_hidden_path_command(adb);
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -100,7 +286,13 @@ pub async fn run_adb_raw(
 
     let output = tokio::time::timeout(Duration::from_secs(timeout_secs), cmd.output())
         .await
-        .map_err(|_| format!("ADB command timed out after {}s: adb {}", timeout_secs, args.join(" ")))?
+        .map_err(|_| {
+            format!(
+                "ADB command timed out after {}s: adb {}",
+                timeout_secs,
+                args.join(" ")
+            )
+        })?
         .map_err(|e| format!("Failed executing adb: {}", e))?;
 
     Ok((
@@ -108,6 +300,42 @@ pub async fn run_adb_raw(
         String::from_utf8_lossy(&output.stdout).trim().to_string(),
         String::from_utf8_lossy(&output.stderr).trim().to_string(),
     ))
+}
+
+pub async fn run_adb_raw(
+    args: &[&str],
+    timeout_secs: u64,
+) -> Result<(Option<i32>, String, String), String> {
+    let adb = resolve_adb_path()
+        .ok_or_else(|| "Google platform-tools (adb) not installed yet.".to_string())?;
+
+    let is_server_ctrl = matches!(args.first().copied(), Some("kill-server") | Some("start-server"));
+    if !is_server_ctrl && !is_adb_server_listening().await {
+        start_adb_server_detached(&adb).await?;
+    }
+
+    let effective_timeout = timeout_secs.max(if args.first() == Some(&"devices") { 12 } else { timeout_secs });
+    let first_attempt = run_adb_raw_once(&adb, args, effective_timeout).await;
+
+    match first_attempt {
+        Ok((code, stdout, stderr)) => {
+            let combined_lower = format!("{}\n{}", stdout, stderr).to_ascii_lowercase();
+            if !is_server_ctrl && combined_lower.contains("doesn't match this client") {
+                kill_adb_server_detached(&adb).await;
+                start_adb_server_detached(&adb).await?;
+                return run_adb_raw_once(&adb, args, effective_timeout).await;
+            }
+            Ok((code, stdout, stderr))
+        }
+        Err(err) => {
+            if !is_server_ctrl && args.first() == Some(&"devices") && err.contains("timed out") {
+                kill_adb_server_detached(&adb).await;
+                start_adb_server_detached(&adb).await?;
+                return run_adb_raw_once(&adb, args, effective_timeout).await;
+            }
+            Err(err)
+        }
+    }
 }
 
 pub async fn run_fastboot_raw(
@@ -202,6 +430,10 @@ pub async fn run_adb_streaming(
 ) -> Result<(Option<i32>, String), String> {
     let adb = resolve_adb_path()
         .ok_or_else(|| "Google platform-tools (adb) not installed yet.".to_string())?;
+    if !is_adb_server_listening().await {
+        start_adb_server_detached(&adb).await?;
+    }
+
     let cmd_str = format!("adb {}", args.join(" "));
     emit_log(app, state, "info", source, "Starting command...", Some(cmd_str.clone())).await;
 
@@ -266,7 +498,7 @@ pub async fn run_adb_streaming(
 }
 
 async fn read_prop(key: &str) -> Option<String> {
-    let (_, stdout, _) = run_adb_raw(&["shell", "getprop", key], 4).await.ok()?;
+    let (_, stdout, _) = run_adb_raw(&["shell", "getprop", key], 5).await.ok()?;
     let val = stdout.trim();
     if val.is_empty() {
         None
@@ -276,37 +508,16 @@ async fn read_prop(key: &str) -> Option<String> {
 }
 
 pub async fn query_device_props() -> DeviceProps {
-    let script = "echo \"device=$(getprop ro.product.device)\"; \
-                  echo \"model=$(getprop ro.product.model)\"; \
-                  echo \"name=$(getprop ro.product.name)\"; \
-                  echo \"fire_os=$(getprop ro.build.version.name)\"; \
-                  echo \"display_id=$(getprop ro.build.display.id)\"; \
-                  echo \"android=$(getprop ro.build.version.release)\"; \
-                  echo \"incremental=$(getprop ro.build.version.incremental)\"";
-
-    if let Ok((Some(0), stdout, _)) = run_adb_raw(&["shell", script], 6).await {
-        let mut props = DeviceProps::default();
-        for line in stdout.lines() {
-            if let Some((k, v)) = line.split_once('=') {
-                let val = v.trim();
-                let opt = if val.is_empty() {
-                    None
-                } else {
-                    Some(val.to_string())
-                };
-                match k.trim() {
-                    "device" => props.device = opt,
-                    "model" => props.model = opt,
-                    "name" => props.name = opt,
-                    "fire_os" => props.fire_os_version = opt,
-                    "display_id" => props.display_id = opt,
-                    "android" => props.android_version = opt,
-                    "incremental" => props.incremental = opt,
-                    _ => {}
-                }
-            }
+    // Run plain `getprop` without shell quoting so Windows/toybox never breaks parsing
+    if let Ok((Some(0), stdout, _)) = run_adb_raw(&["shell", "getprop"], 8).await {
+        let parsed = parse_getprop_dump(&stdout);
+        if parsed.device.is_some()
+            || parsed.model.is_some()
+            || parsed.android_version.is_some()
+            || parsed.lineage_version.is_some()
+        {
+            return parsed;
         }
-        return props;
     }
 
     DeviceProps {
@@ -317,11 +528,12 @@ pub async fn query_device_props() -> DeviceProps {
         display_id: read_prop("ro.build.display.id").await,
         android_version: read_prop("ro.build.version.release").await,
         incremental: read_prop("ro.build.version.incremental").await,
+        lineage_version: read_prop("ro.lineage.display.version").await,
     }
 }
 
 async fn query_battery_level() -> Option<u8> {
-    let (_, stdout, _) = run_adb_raw(&["shell", "dumpsys", "battery"], 5).await.ok()?;
+    let (_, stdout, _) = run_adb_raw(&["shell", "dumpsys", "battery"], 6).await.ok()?;
     for line in stdout.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix("level:") {
@@ -333,14 +545,59 @@ async fn query_battery_level() -> Option<u8> {
     None
 }
 
-pub async fn check_su_daemon_active() -> bool {
+pub async fn detect_root_status() -> (String, Option<String>) {
+    // 1. Standard su (Magisk / KernelSU / SuperSU / LineageOS userdebug su)
+    if let Ok((Some(0), stdout, stderr)) = run_adb_raw(&["shell", "su", "-c", "id"], 4).await {
+        let text = format!("{}\n{}", stdout, stderr);
+        if text.contains("uid=0") {
+            let mut magisk_ver: Option<String> = None;
+            if let Ok((Some(0), mv_out, _)) =
+                run_adb_raw(&["shell", "su", "-c", "magisk -v"], 4).await
+            {
+                let ver = mv_out.lines().next().unwrap_or("").trim();
+                if !ver.is_empty() && !ver.to_ascii_lowercase().contains("not found") {
+                    magisk_ver = Some(ver.to_string());
+                }
+            }
+            if magisk_ver.is_none() {
+                if let Ok((Some(0), mv_out, _)) = run_adb_raw(&["shell", "magisk", "-v"], 4).await {
+                    let ver = mv_out.lines().next().unwrap_or("").trim();
+                    if !ver.is_empty() && !ver.to_ascii_lowercase().contains("not found") {
+                        magisk_ver = Some(ver.to_string());
+                    }
+                }
+            }
+            if magisk_ver.is_some() {
+                return ("magisk".to_string(), magisk_ver);
+            }
+            return ("su".to_string(), None);
+        }
+    }
+
+    // 2. adb root shell
+    if let Ok((Some(0), stdout, stderr)) = run_adb_raw(&["shell", "id"], 4).await {
+        let text = format!("{}\n{}", stdout, stderr);
+        if text.contains("uid=0") {
+            return ("adb_root".to_string(), None);
+        }
+    }
+
+    // 3. wacown temporary root daemon
     if let Ok((Some(0), stdout, stderr)) =
         run_adb_raw(&["shell", "/data/local/tmp/su", "-c", "id"], 4).await
     {
         let text = format!("{}\n{}", stdout, stderr);
-        return text.contains("uid=0");
+        if text.contains("uid=0") {
+            return ("wacown".to_string(), None);
+        }
     }
-    false
+
+    ("none".to_string(), None)
+}
+
+pub async fn check_su_daemon_active() -> bool {
+    let (method, _) = detect_root_status().await;
+    method != "none"
 }
 
 pub async fn poll_device_status_internal(
@@ -348,7 +605,10 @@ pub async fn poll_device_status_internal(
     state: &AppState,
     force_log: bool,
 ) -> DeviceStatus {
-    let tools_ready = resolve_adb_path().is_some() && resolve_fastboot_path().is_some();
+    let adb_path = resolve_adb_path();
+    let fb_path = resolve_fastboot_path();
+    let tools_ready = adb_path.is_some() && fb_path.is_some();
+
     if state.is_usb_busy() {
         let mut last = state.last_status.lock().await.clone();
         last.usb_busy = true;
@@ -376,18 +636,34 @@ pub async fn poll_device_status_internal(
         ..Default::default()
     };
 
-    match run_adb_raw(&["devices"], 5).await {
-        Ok((_, stdout, _)) => {
+    // Prefer direct TCP protocol against 127.0.0.1:5037 to avoid Windows pipe deadlocks
+    // and client/server version clashes with external C:\adb\adb.exe daemons.
+    let adb_list_result = if let Some(ref adb) = adb_path {
+        if !is_adb_server_listening().await {
+            if let Err(err) = start_adb_server_detached(adb).await {
+                Err(err)
+            } else {
+                match query_adb_devices_tcp().await {
+                    Ok(out) => Ok(out),
+                    Err(_) => run_adb_raw(&["devices", "-l"], 12).await.map(|(_, o, _)| o),
+                }
+            }
+        } else {
+            match query_adb_devices_tcp().await {
+                Ok(out) => Ok(out),
+                Err(_) => run_adb_raw(&["devices", "-l"], 12).await.map(|(_, o, _)| o),
+            }
+        }
+    } else {
+        Err("ADB binary not found.".to_string())
+    };
+
+    match adb_list_result {
+        Ok(stdout) => {
             let devices = parse_adb_devices_output(&stdout);
-            if let Some((serial, mode)) = devices.first() {
-                new_status.serial = Some(serial.clone());
-                new_status.state = match mode.as_str() {
-                    "device" => DeviceState::Adb,
-                    "recovery" => DeviceState::Recovery,
-                    "sideload" => DeviceState::Sideload,
-                    "unauthorized" => DeviceState::Unauthorized,
-                    _ => DeviceState::Disconnected,
-                };
+            if let Some((serial, dev_state)) = select_best_adb_device(&devices) {
+                new_status.serial = Some(serial);
+                new_status.state = dev_state;
             }
         }
         Err(err) => {
@@ -413,9 +689,13 @@ pub async fn poll_device_status_internal(
         };
         new_status.props = props;
         new_status.matched_profile = Some(profile);
+        let (root_method, magisk_version) = detect_root_status().await;
+        new_status.temp_root_active = root_method != "none";
+        new_status.root_method = root_method;
+        new_status.magisk_version = magisk_version;
+
         if new_status.state == DeviceState::Adb {
             new_status.battery_level = query_battery_level().await;
-            new_status.temp_root_active = check_su_daemon_active().await;
         }
     } else if new_status.state == DeviceState::Fastboot {
         if let Ok((_, fb_var_out, fb_var_err)) =
@@ -443,23 +723,43 @@ pub async fn poll_device_status_internal(
         }
     }
 
-    let (state_changed, serial_changed) = {
+    let (state_changed, serial_changed, error_changed) = {
         let mut last = state.last_status.lock().await;
-        let changed = (last.state != new_status.state, last.serial != new_status.serial);
+        let changed = (
+            last.state != new_status.state,
+            last.serial != new_status.serial,
+            last.error != new_status.error,
+        );
         *last = new_status.clone();
         changed
     };
 
+    if error_changed {
+        if let Some(ref err_msg) = new_status.error {
+            emit_log(
+                app,
+                state,
+                "error",
+                "adb",
+                format!("ADB poll error: {}", err_msg),
+                None,
+            )
+            .await;
+        }
+    }
+
     if force_log || state_changed || serial_changed {
         let msg = match new_status.state {
             DeviceState::Disconnected => "Device disconnected.".to_string(),
+            DeviceState::Offline => "Device detected in offline state. Reconnect USB cable or restart ADB server.".to_string(),
             DeviceState::Unauthorized => {
                 "Device detected but unauthorized. Check tablet screen to allow USB debugging.".to_string()
             }
             DeviceState::Adb => format!(
-                "ADB connected: {} ({})",
+                "ADB connected: {} ({}) [root={}]",
                 new_status.props.model.clone().unwrap_or_else(|| "unknown".to_string()),
-                new_status.props.device.clone().unwrap_or_else(|| "unknown".to_string())
+                new_status.props.device.clone().unwrap_or_else(|| "unknown".to_string()),
+                new_status.root_method
             ),
             DeviceState::Recovery => "Device detected in Recovery mode.".to_string(),
             DeviceState::Fastboot => "Device detected in Fastboot / Bootloader mode.".to_string(),
@@ -486,6 +786,85 @@ pub async fn refresh_device_info(
 ) -> Result<DeviceStatus, String> {
     emit_log(&app, &state, "info", "device", "Refreshing device status and properties...", None).await;
     Ok(poll_device_status_internal(&app, &state, true).await)
+}
+
+#[tauri::command]
+pub async fn test_adb_connection(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AdbDiagnosticResult, String> {
+    let adb = resolve_adb_path();
+    let fb = resolve_fastboot_path();
+    let adb_path_str = adb.as_ref().map(|p| p.to_string_lossy().to_string());
+    let fb_path_str = fb.as_ref().map(|p| p.to_string_lossy().to_string());
+
+    let mut error: Option<String> = None;
+    let mut adb_version: Option<String> = None;
+    let mut raw_adb_devices = String::new();
+    let mut raw_fb_devices = String::new();
+
+    if let Some(ref adb_bin) = adb {
+        if let Ok((_, out, _)) = run_adb_raw_once(adb_bin, &["version"], 5).await {
+            adb_version = out.lines().next().map(|s| s.trim().to_string());
+        }
+        if !is_adb_server_listening().await {
+            if let Err(e) = start_adb_server_detached(adb_bin).await {
+                error = Some(e);
+            }
+        }
+        match query_adb_devices_tcp().await {
+            Ok(tcp_out) => {
+                raw_adb_devices = tcp_out;
+            }
+            Err(tcp_err) => match run_adb_raw(&["devices", "-l"], 12).await {
+                Ok((_, cli_out, cli_err)) => {
+                    raw_adb_devices = if cli_out.is_empty() { cli_err } else { cli_out };
+                }
+                Err(cli_err) => {
+                    error = Some(format!("TCP: {} | CLI: {}", tcp_err, cli_err));
+                }
+            },
+        }
+    } else {
+        error = Some("No adb executable found on system.".to_string());
+    }
+
+    if fb.is_some() {
+        if let Ok((_, out, err)) = run_fastboot_raw(&["devices"], 4).await {
+            raw_fb_devices = if out.is_empty() { err } else { out };
+        }
+    }
+
+    let server_listening = is_adb_server_listening().await;
+    let detected_count = parse_adb_devices_output(&raw_adb_devices).len()
+        + parse_fastboot_devices_output(&raw_fb_devices).len();
+
+    emit_log(
+        &app,
+        &state,
+        if error.is_some() { "error" } else if detected_count > 0 { "success" } else { "warn" },
+        "adb-test",
+        format!(
+            "ADB test: server_listening={}, detected={}, adb_raw='{}', fb_raw='{}'",
+            server_listening,
+            detected_count,
+            raw_adb_devices.replace('\n', " | "),
+            raw_fb_devices.replace('\n', " | ")
+        ),
+        Some("host:devices-l".to_string()),
+    )
+    .await;
+
+    Ok(AdbDiagnosticResult {
+        adb_path: adb_path_str,
+        fastboot_path: fb_path_str,
+        server_listening,
+        adb_version,
+        raw_adb_devices,
+        raw_fastboot_devices: raw_fb_devices,
+        detected_count,
+        error,
+    })
 }
 
 #[tauri::command]
@@ -542,9 +921,54 @@ pub async fn restart_adb_server(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CommandResult, String> {
-    let _ = run_adb_logged(&app, &state, &["kill-server"], 10, false).await?;
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    run_adb_logged(&app, &state, &["start-server"], 15, false).await
+    let adb = resolve_adb_path()
+        .ok_or_else(|| "Google platform-tools (adb) not installed yet.".to_string())?;
+
+    emit_log(
+        &app,
+        &state,
+        "info",
+        "adb",
+        "Restarting ADB daemon cleanly in detached mode...",
+        Some("adb kill-server && adb start-server".to_string()),
+    )
+    .await;
+
+    kill_adb_server_detached(&adb).await;
+    match start_adb_server_detached(&adb).await {
+        Ok(()) => {
+            emit_log(
+                &app,
+                &state,
+                "success",
+                "adb",
+                "ADB daemon restarted and listening on 127.0.0.1:5037.",
+                None,
+            )
+            .await;
+            Ok(CommandResult {
+                ok: true,
+                exit_code: Some(0),
+                stdout: "ADB daemon listening on 127.0.0.1:5037".to_string(),
+                stderr: String::new(),
+                command: "adb kill-server && adb start-server".to_string(),
+                needs_root: false,
+                message: "ADB server restarted cleanly.".to_string(),
+            })
+        }
+        Err(err) => {
+            emit_log(&app, &state, "error", "adb", err.clone(), None).await;
+            Ok(CommandResult {
+                ok: false,
+                exit_code: Some(1),
+                stdout: String::new(),
+                stderr: err.clone(),
+                command: "adb kill-server && adb start-server".to_string(),
+                needs_root: false,
+                message: err,
+            })
+        }
+    }
 }
 
 pub async fn get_package_sets() -> Result<(HashSet<String>, HashSet<String>), String> {
@@ -702,30 +1126,28 @@ async fn toggle_package_internal(
     let mut res = run_adb_logged(app, state, &action, 12, false).await?;
 
     if !res.ok && res.needs_root && use_root_fallback {
-        let root_ok = check_su_daemon_active().await;
-        if root_ok {
+        let (method, _) = detect_root_status().await;
+        if method != "none" {
             let root_cmd = if enable {
                 format!("pm enable {}", package_id)
             } else {
                 format!("pm disable-user --user 0 {}", package_id)
+            };
+            let args: Vec<&str> = match method.as_str() {
+                "magisk" | "su" => vec!["shell", "su", "-c", &root_cmd],
+                "wacown" => vec!["shell", "/data/local/tmp/su", "-c", &root_cmd],
+                _ => vec!["shell", &root_cmd],
             };
             emit_log(
                 app,
                 state,
                 "info",
                 "debloater",
-                format!("Retrying {} with temporary root daemon...", package_id),
-                Some(format!("adb shell /data/local/tmp/su -c \"{}\"", root_cmd)),
+                format!("Retrying {} with root ({})...", package_id, method),
+                Some(format!("adb {}", args.join(" "))),
             )
             .await;
-            res = run_adb_logged(
-                app,
-                state,
-                &["shell", "/data/local/tmp/su", "-c", &root_cmd],
-                15,
-                false,
-            )
-            .await?;
+            res = run_adb_logged(app, state, &args, 15, false).await?;
         }
     }
 
@@ -849,21 +1271,53 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_adb_devices_states() {
+    fn parses_adb_devices_states_and_ignores_noise() {
         let sample = "\
 List of devices attached
 * daemon started successfully
-G0W123456789\tdevice
-G0W987654321\tunauthorized
+adb server version (41) doesn't match this client (40); killing...
+G0W123456789\tdevice product:lineage_raspite model:KFRAPWI device:raspite transport_id:1
+G0W987654321\tunauthorized usb:1-2
 G0W111222333\tsideload
 G0W444555666\trecovery
+G0W777888999\toffline
 ";
         let parsed = parse_adb_devices_output(sample);
-        assert_eq!(parsed.len(), 4);
+        assert_eq!(parsed.len(), 5);
         assert_eq!(parsed[0], ("G0W123456789".to_string(), "device".to_string()));
-        assert_eq!(parsed[1], ("G0W987654321".to_string(), "unauthorized".to_string()));
-        assert_eq!(parsed[2], ("G0W111222333".to_string(), "sideload".to_string()));
-        assert_eq!(parsed[3], ("G0W444555666".to_string(), "recovery".to_string()));
+        assert_eq!(parsed[4], ("G0W777888999".to_string(), "offline".to_string()));
+    }
+
+    #[test]
+    fn selects_active_device_over_offline() {
+        let devices = vec![
+            ("OLD111".to_string(), "offline".to_string()),
+            ("NEW222".to_string(), "device".to_string()),
+            ("AUTH333".to_string(), "unauthorized".to_string()),
+        ];
+        assert_eq!(
+            select_best_adb_device(&devices),
+            Some(("NEW222".to_string(), DeviceState::Adb))
+        );
+    }
+
+    #[test]
+    fn parses_getprop_dump_with_lineage_version() {
+        let dump = "\
+[ro.product.device]: [raspite]
+[ro.product.model]: [KFRAPWI]
+[ro.build.version.release]: [14]
+[ro.lineage.display.version]: [21.0-20261220-UNOFFICIAL-raspite]
+[ro.build.display.id]: [AP2A.240905.003]
+";
+        let props = parse_getprop_dump(dump);
+        assert_eq!(props.device.as_deref(), Some("raspite"));
+        assert_eq!(props.model.as_deref(), Some("KFRAPWI"));
+        assert_eq!(props.android_version.as_deref(), Some("14"));
+        assert_eq!(
+            props.lineage_version.as_deref(),
+            Some("21.0-20261220-UNOFFICIAL-raspite")
+        );
     }
 
     #[test]

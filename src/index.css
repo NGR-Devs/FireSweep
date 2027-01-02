@@ -112,6 +112,7 @@ body,
   transition: opacity 200ms ease;
 }
 
+.spotlight-surface > *,
 .spotlight-content {
   position: relative;
   z-index: 2;

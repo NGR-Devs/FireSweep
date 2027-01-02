@@ -3,6 +3,7 @@ import type { DeviceState, Lang } from "../types";
 export const DEVICE_STATE_LABELS: Record<Lang, Record<DeviceState, string>> = {
   es: {
     disconnected: "Desconectado",
+    offline: "Offline (reconectar USB)",
     unauthorized: "Sin autorizar (revisar pantalla)",
     adb: "ADB Conectado",
     recovery: "Recovery (TWRP/LineageOS)",
@@ -11,6 +12,7 @@ export const DEVICE_STATE_LABELS: Record<Lang, Record<DeviceState, string>> = {
   },
   en: {
     disconnected: "Disconnected",
+    offline: "Offline (reconnect USB)",
     unauthorized: "Unauthorized (check screen)",
     adb: "ADB Connected",
     recovery: "Recovery (TWRP/LineageOS)",

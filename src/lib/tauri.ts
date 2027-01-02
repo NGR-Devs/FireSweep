@@ -4,6 +4,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import type {
+  AdbDiagnosticResult,
   AmonetPreflightReport,
   AmonetResult,
   ApplyUpdateResult,
@@ -20,11 +21,15 @@ import type {
   InstalledPackageState,
   InstallResult,
   LogEntry,
+  MagiskModuleInfo,
+  MagiskModuleInstallResult,
+  MagiskReleaseAsset,
   OperationProgress,
   PartitionValidationItem,
   ProfilesBundle,
   ResolvedRelease,
   SideloadResult,
+  ToolsCandidate,
   ToolsStatus,
   UsbScanReport,
   WacownResult,
@@ -76,6 +81,9 @@ export const api = {
     safeInvoke<string>("export_diagnostic_report", { path }),
 
   getToolsStatus: () => safeInvoke<ToolsStatus>("get_tools_status"),
+  detectLocalToolsCandidates: () => safeInvoke<ToolsCandidate[]>("detect_local_tools_candidates"),
+  setCustomToolsDir: (dir: string | null) =>
+    safeInvoke<ToolsStatus>("set_custom_tools_dir", { dir }),
   ensurePlatformTools: (force = false) =>
     safeInvoke<ToolsStatus>("ensure_platform_tools", { force }),
 
@@ -109,6 +117,7 @@ export const api = {
 
   pollDeviceStatus: () => safeInvoke<DeviceStatus>("poll_device_status"),
   refreshDeviceInfo: () => safeInvoke<DeviceStatus>("refresh_device_info"),
+  testAdbConnection: () => safeInvoke<AdbDiagnosticResult>("test_adb_connection"),
   rebootDevice: (mode: "normal" | "recovery" | "bootloader" | "shutdown") =>
     safeInvoke<CommandResult>("reboot_device", { mode }),
   restartAdbServer: () => safeInvoke<CommandResult>("restart_adb_server"),
@@ -146,6 +155,19 @@ export const api = {
     safeInvoke<WacownResult>("run_wacown_temp_root", { binaryPath }),
   checkAmonetPreflight: () => safeInvoke<AmonetPreflightReport>("check_amonet_preflight"),
   runAmonetUnlock: (zipPath: string) => safeInvoke<AmonetResult>("run_amonet_unlock", { zipPath }),
+
+  downloadMagiskAssets: () => safeInvoke<MagiskReleaseAsset>("download_magisk_assets"),
+  installMagiskApk: () => safeInvoke<string>("install_magisk_apk"),
+  sideloadMagiskZip: () => safeInvoke<string>("sideload_magisk_zip"),
+  pushBootForMagiskPatch: (bootImgPath: string) =>
+    safeInvoke<string>("push_boot_for_magisk_patch", { bootImgPath }),
+  pullPatchedBootImage: (destDir: string) =>
+    safeInvoke<string>("pull_patched_boot_image", { destDir }),
+  flashBootPartition: (partition: string, imgPath: string) =>
+    safeInvoke<string>("flash_boot_partition", { partition, imgPath }),
+  listMagiskModules: () => safeInvoke<MagiskModuleInfo[]>("list_magisk_modules"),
+  installMagiskModuleZip: (zipPath: string) =>
+    safeInvoke<MagiskModuleInstallResult>("install_magisk_module_zip", { zipPath }),
 
   waitForFastboot: (timeoutSecs = 60) =>
     safeInvoke<string | null>("wait_for_fastboot", { timeoutSecs }),

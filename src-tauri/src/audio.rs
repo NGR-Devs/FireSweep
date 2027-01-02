@@ -5,7 +5,9 @@ use std::path::Path;
 use std::time::Duration;
 use tauri::{AppHandle, State};
 
-use crate::adb::{get_package_sets, parse_adb_devices_output, run_adb_logged, run_adb_raw};
+use crate::adb::{
+    get_package_sets, parse_adb_devices_output, query_adb_devices_tcp, run_adb_logged, run_adb_raw,
+};
 use crate::logger::emit_log;
 use crate::state::{AppState, CommandResult};
 
@@ -241,7 +243,11 @@ pub async fn wait_for_recovery_or_sideload(
 
     let start = tokio::time::Instant::now();
     loop {
-        if let Ok((_, stdout, _)) = run_adb_raw(&["devices"], 4).await {
+        let devices_out = match query_adb_devices_tcp().await {
+            Ok(out) => Ok(out),
+            Err(_) => run_adb_raw(&["devices"], 12).await.map(|(_, o, _)| o),
+        };
+        if let Ok(stdout) = devices_out {
             let devices = parse_adb_devices_output(&stdout);
             for (_serial, mode) in devices {
                 let matched = match target.as_str() {

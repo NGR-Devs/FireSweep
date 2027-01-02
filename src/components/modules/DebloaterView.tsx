@@ -196,13 +196,13 @@ export const DebloaterView: React.FC<DebloaterViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-white">{t.title}</h2>
-          <p className="text-xs text-zinc-400 mt-0.5">{t.subtitle}</p>
+          <p className="text-xs text-zinc-400 mt-1">{t.subtitle}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <SpotlightButton size="sm" onClick={handleExportBackup} disabled={!adbReady}>
             <Download className="w-3.5 h-3.5" />
             <span>{t.exportBackup}</span>
@@ -223,7 +223,7 @@ export const DebloaterView: React.FC<DebloaterViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SpotlightCard tone="ember">
           <div className="flex items-start justify-between gap-3">
             <div>

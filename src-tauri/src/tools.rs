@@ -1,8 +1,10 @@
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use tauri::{AppHandle, State};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
@@ -13,9 +15,24 @@ use crate::state::{AppState, DownloadProgress};
 #[cfg(target_os = "windows")]
 pub const CREATE_NO_WINDOW: u32 = 0x08000000;
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ToolsSettings {
+    pub custom_tools_dir: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolsCandidate {
+    pub dir: String,
+    pub source: String,
+    pub adb_path: String,
+    pub fastboot_path: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolsStatus {
     pub ready: bool,
+    pub source: String,
+    pub custom_dir: Option<String>,
     pub bin_dir: String,
     pub adb_path: Option<String>,
     pub fastboot_path: Option<String>,
@@ -27,6 +44,7 @@ pub struct ToolsStatus {
 #[allow(unused_mut)]
 pub fn create_hidden_command(program: &str) -> Command {
     let mut cmd = Command::new(program);
+    cmd.kill_on_drop(true);
     #[cfg(target_os = "windows")]
     {
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -37,6 +55,7 @@ pub fn create_hidden_command(program: &str) -> Command {
 #[allow(unused_mut)]
 pub fn create_hidden_path_command(program: &Path) -> Command {
     let mut cmd = Command::new(program);
+    cmd.kill_on_drop(true);
     #[cfg(target_os = "windows")]
     {
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -52,6 +71,31 @@ pub fn app_data_root() -> PathBuf {
         return home.join(".firesweep");
     }
     PathBuf::from(".firesweep")
+}
+
+pub fn settings_path() -> PathBuf {
+    app_data_root().join("settings.json")
+}
+
+pub fn load_tools_settings() -> ToolsSettings {
+    let path = settings_path();
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(parsed) = serde_json::from_str::<ToolsSettings>(&raw) {
+            return parsed;
+        }
+    }
+    ToolsSettings::default()
+}
+
+pub fn save_tools_settings(settings: &ToolsSettings) -> Result<(), String> {
+    let root = app_data_root();
+    std::fs::create_dir_all(&root)
+        .map_err(|e| format!("Failed creating settings directory: {}", e))?;
+    let json = serde_json::to_string_pretty(settings)
+        .map_err(|e| format!("Failed serializing settings: {}", e))?;
+    std::fs::write(settings_path(), json)
+        .map_err(|e| format!("Failed saving settings.json: {}", e))?;
+    Ok(())
 }
 
 pub fn bin_dir() -> PathBuf {
@@ -98,22 +142,101 @@ pub fn fastboot_binary_name() -> &'static str {
     }
 }
 
-pub fn resolve_adb_path() -> Option<PathBuf> {
-    let candidate = bin_dir().join(adb_binary_name());
-    if candidate.is_file() {
-        Some(candidate)
-    } else {
-        None
+fn common_system_tool_dirs() -> Vec<PathBuf> {
+    let mut dirs_list = Vec::new();
+    #[cfg(target_os = "windows")]
+    {
+        dirs_list.push(PathBuf::from(r"C:\adb"));
+        dirs_list.push(PathBuf::from(r"C:\platform-tools"));
+        dirs_list.push(PathBuf::from(r"C:\Android\platform-tools"));
+        if let Some(local) = dirs::data_local_dir() {
+            dirs_list.push(local.join("Android").join("Sdk").join("platform-tools"));
+        }
     }
+    #[cfg(not(target_os = "windows"))]
+    {
+        dirs_list.push(PathBuf::from("/usr/bin"));
+        dirs_list.push(PathBuf::from("/usr/local/bin"));
+        if let Some(home) = dirs::home_dir() {
+            dirs_list.push(home.join("Android").join("Sdk").join("platform-tools"));
+        }
+    }
+    if let Ok(path_var) = std::env::var("PATH") {
+        for entry in std::env::split_paths(&path_var) {
+            if !entry.as_os_str().is_empty() {
+                dirs_list.push(entry);
+            }
+        }
+    }
+    dirs_list
+}
+
+fn dedupe_dirs(list: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for dir in list {
+        let key = dir.to_string_lossy().to_ascii_lowercase();
+        if seen.insert(key) {
+            out.push(dir);
+        }
+    }
+    out
+}
+
+pub fn resolve_adb_path_with_source() -> Option<(PathBuf, &'static str)> {
+    let settings = load_tools_settings();
+    if let Some(custom) = settings.custom_tools_dir {
+        let candidate = PathBuf::from(custom).join(adb_binary_name());
+        if candidate.is_file() {
+            return Some((candidate, "custom"));
+        }
+    }
+
+    let managed = bin_dir().join(adb_binary_name());
+    if managed.is_file() {
+        return Some((managed, "managed"));
+    }
+
+    for dir in dedupe_dirs(common_system_tool_dirs()) {
+        let candidate = dir.join(adb_binary_name());
+        if candidate.is_file() {
+            return Some((candidate, "detected"));
+        }
+    }
+
+    None
+}
+
+pub fn resolve_fastboot_path_with_source() -> Option<(PathBuf, &'static str)> {
+    let settings = load_tools_settings();
+    if let Some(custom) = settings.custom_tools_dir {
+        let candidate = PathBuf::from(custom).join(fastboot_binary_name());
+        if candidate.is_file() {
+            return Some((candidate, "custom"));
+        }
+    }
+
+    let managed = bin_dir().join(fastboot_binary_name());
+    if managed.is_file() {
+        return Some((managed, "managed"));
+    }
+
+    for dir in dedupe_dirs(common_system_tool_dirs()) {
+        let candidate = dir.join(fastboot_binary_name());
+        if candidate.is_file() {
+            return Some((candidate, "detected"));
+        }
+    }
+
+    None
+}
+
+pub fn resolve_adb_path() -> Option<PathBuf> {
+    resolve_adb_path_with_source().map(|(p, _)| p)
 }
 
 pub fn resolve_fastboot_path() -> Option<PathBuf> {
-    let candidate = bin_dir().join(fastboot_binary_name());
-    if candidate.is_file() {
-        Some(candidate)
-    } else {
-        None
-    }
+    resolve_fastboot_path_with_source().map(|(p, _)| p)
 }
 
 pub fn platform_tools_url() -> &'static str {
@@ -128,7 +251,10 @@ pub fn platform_tools_url() -> &'static str {
 
 async fn query_version_first_line(path: &Path, arg: &str) -> Option<String> {
     let mut cmd = create_hidden_path_command(path);
-    cmd.arg(arg);
+    cmd.arg(arg)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let output = tokio::time::timeout(std::time::Duration::from_secs(5), cmd.output())
         .await
         .ok()?
@@ -141,8 +267,18 @@ async fn query_version_first_line(path: &Path, arg: &str) -> Option<String> {
 }
 
 pub async fn get_tools_status_internal() -> ToolsStatus {
-    let adb = resolve_adb_path();
-    let fastboot = resolve_fastboot_path();
+    let settings = load_tools_settings();
+    let adb_res = resolve_adb_path_with_source();
+    let fb_res = resolve_fastboot_path_with_source();
+    let adb = adb_res.as_ref().map(|(p, _)| p.clone());
+    let fastboot = fb_res.as_ref().map(|(p, _)| p.clone());
+    let source = adb_res
+        .as_ref()
+        .map(|(_, s)| *s)
+        .or_else(|| fb_res.as_ref().map(|(_, s)| *s))
+        .unwrap_or("missing")
+        .to_string();
+
     let adb_version = match &adb {
         Some(p) => query_version_first_line(p, "version").await,
         None => None,
@@ -154,6 +290,8 @@ pub async fn get_tools_status_internal() -> ToolsStatus {
 
     ToolsStatus {
         ready: adb.is_some() && fastboot.is_some(),
+        source,
+        custom_dir: settings.custom_tools_dir,
         bin_dir: bin_dir().to_string_lossy().to_string(),
         adb_path: adb.map(|p| p.to_string_lossy().to_string()),
         fastboot_path: fastboot.map(|p| p.to_string_lossy().to_string()),
@@ -161,6 +299,83 @@ pub async fn get_tools_status_internal() -> ToolsStatus {
         fastboot_version,
         platform_os: std::env::consts::OS.to_string(),
     }
+}
+
+#[tauri::command]
+pub async fn detect_local_tools_candidates() -> Result<Vec<ToolsCandidate>, String> {
+    let mut candidates = Vec::new();
+    let mut seen = HashSet::new();
+
+    let mut check_dir = |dir: PathBuf, source: &str| {
+        let key = dir.to_string_lossy().to_ascii_lowercase();
+        if !seen.insert(key) {
+            return;
+        }
+        let adb = dir.join(adb_binary_name());
+        if adb.is_file() {
+            let fb = dir.join(fastboot_binary_name());
+            candidates.push(ToolsCandidate {
+                dir: dir.to_string_lossy().to_string(),
+                source: source.to_string(),
+                adb_path: adb.to_string_lossy().to_string(),
+                fastboot_path: if fb.is_file() {
+                    Some(fb.to_string_lossy().to_string())
+                } else {
+                    None
+                },
+            });
+        }
+    };
+
+    check_dir(bin_dir(), "managed");
+    for dir in common_system_tool_dirs() {
+        check_dir(dir, "detected");
+    }
+
+    Ok(candidates)
+}
+
+#[tauri::command]
+pub async fn set_custom_tools_dir(
+    dir: Option<String>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ToolsStatus, String> {
+    let cleaned = dir
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if let Some(ref folder) = cleaned {
+        let adb = PathBuf::from(folder).join(adb_binary_name());
+        if !adb.is_file() {
+            return Err(format!(
+                "{} was not found inside selected folder: {}",
+                adb_binary_name(),
+                folder
+            ));
+        }
+    }
+
+    let settings = ToolsSettings {
+        custom_tools_dir: cleaned.clone(),
+    };
+    save_tools_settings(&settings)?;
+
+    let status = get_tools_status_internal().await;
+    emit_log(
+        &app,
+        &state,
+        "info",
+        "tools",
+        match cleaned {
+            Some(path) => format!("Active platform-tools folder set to {}", path),
+            None => "Cleared custom platform-tools folder; using automatic resolution.".to_string(),
+        },
+        None,
+    )
+    .await;
+
+    Ok(status)
 }
 
 pub async fn download_file_with_progress(
@@ -354,6 +569,21 @@ pub async fn get_tools_status() -> Result<ToolsStatus, String> {
     Ok(get_tools_status_internal().await)
 }
 
+async fn kill_adb_before_replace(adb_path: &Path) {
+    if !adb_path.is_file() {
+        return;
+    }
+    let mut cmd = create_hidden_path_command(adb_path);
+    cmd.arg("kill-server")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Ok(mut child) = cmd.spawn() {
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), child.wait()).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+}
+
 #[tauri::command]
 pub async fn ensure_platform_tools(
     force: Option<bool>,
@@ -402,6 +632,14 @@ pub async fn ensure_platform_tools(
     )
     .await;
 
+    // Stop any running adb daemon so Windows releases file locks before overwriting
+    kill_adb_before_replace(&target_bin.join(adb_binary_name())).await;
+    if let Some(active_adb) = resolve_adb_path() {
+        if active_adb != target_bin.join(adb_binary_name()) {
+            kill_adb_before_replace(&active_adb).await;
+        }
+    }
+
     let zip_clone = zip_dest.clone();
     let bin_clone = target_bin.clone();
     let extracted = tokio::task::spawn_blocking(move || {
@@ -420,6 +658,11 @@ pub async fn ensure_platform_tools(
             }
         }
     }
+
+    // Clear any custom override so FireSweep switches cleanly to the newly downloaded managed tools
+    let _ = save_tools_settings(&ToolsSettings {
+        custom_tools_dir: None,
+    });
 
     let updated = get_tools_status_internal().await;
     if !updated.ready {

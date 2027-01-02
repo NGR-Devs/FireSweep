@@ -1,5 +1,6 @@
 export type DeviceState =
   | "disconnected"
+  | "offline"
   | "unauthorized"
   | "adb"
   | "recovery"
@@ -27,6 +28,7 @@ export interface DeviceProps {
   display_id: string | null;
   android_version: string | null;
   incremental: string | null;
+  lineage_version: string | null;
 }
 
 export interface DeviceCapabilities {
@@ -155,6 +157,8 @@ export interface DeviceStatus {
   props: DeviceProps;
   battery_level: number | null;
   temp_root_active: boolean;
+  root_method: string;
+  magisk_version: string | null;
   matched_profile: DeviceProfileEntry | null;
   platform_tools_ready: boolean;
   usb_busy: boolean;
@@ -162,14 +166,56 @@ export interface DeviceStatus {
   error: string | null;
 }
 
+export interface ToolsCandidate {
+  dir: string;
+  source: string;
+  adb_path: string;
+  fastboot_path: string | null;
+}
+
 export interface ToolsStatus {
   ready: boolean;
+  source: string;
+  custom_dir: string | null;
   bin_dir: string;
   adb_path: string | null;
   fastboot_path: string | null;
   adb_version: string | null;
   fastboot_version: string | null;
   platform_os: string;
+}
+
+export interface AdbDiagnosticResult {
+  adb_path: string | null;
+  fastboot_path: string | null;
+  server_listening: boolean;
+  adb_version: string | null;
+  raw_adb_devices: string;
+  raw_fastboot_devices: string;
+  detected_count: number;
+  error: string | null;
+}
+
+export interface MagiskReleaseAsset {
+  version: string;
+  apk_path: string;
+  zip_path: string;
+  size_bytes: number;
+}
+
+export interface MagiskModuleInfo {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  enabled: boolean;
+}
+
+export interface MagiskModuleInstallResult {
+  ok: boolean;
+  mode: string;
+  output: string;
+  message: string;
 }
 
 export interface LogEntry {

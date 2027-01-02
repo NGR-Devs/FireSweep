@@ -120,24 +120,24 @@ export const SideloadStoreView: React.FC<SideloadStoreViewProps> = ({
   const apps = profiles?.apps.apps ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold tracking-tight text-white">{t.title}</h2>
-        <p className="text-xs text-zinc-400 mt-0.5">{t.subtitle}</p>
+        <p className="text-xs text-zinc-400 mt-1">{t.subtitle}</p>
       </div>
 
       <SpotlightCard
         tone={dragging ? "ember" : "sky"}
         className={`border-dashed ${dragging ? "border-orange-400/70 bg-orange-500/10" : "border-white/20"}`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-1">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center shrink-0">
               <UploadCloud className={`w-5 h-5 ${dragging ? "text-orange-400" : "text-sky-300"}`} />
             </div>
             <div>
               <h3 className="text-sm font-medium text-white">{t.dropTitle}</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">{t.dropDesc}</p>
+              <p className="text-xs text-zinc-400 mt-1">{t.dropDesc}</p>
             </div>
           </div>
           <SpotlightButton
@@ -151,7 +151,7 @@ export const SideloadStoreView: React.FC<SideloadStoreViewProps> = ({
         </div>
       </SpotlightCard>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {apps.map((item) => {
           const isResolving = resolvingId === item.id;
           const isInstalling = installingId === item.id;
